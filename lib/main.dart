@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
+import 'draft_store.dart';
 import 'home.dart';
 import 'theme.dart';
 
@@ -12,9 +13,14 @@ Future<void> main() async {
 }
 
 class FieldApp extends StatelessWidget {
-  const FieldApp({super.key, required this.name});
+  const FieldApp({
+    super.key,
+    required this.name,
+    this.store = const SecureDraftStore(),
+  });
 
   final String name;
+  final DraftStore store;
 
   @override
   Widget build(BuildContext context) {
@@ -25,7 +31,7 @@ class FieldApp extends StatelessWidget {
       locale: const Locale('ru'),
       supportedLocales: const [Locale('ru')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      home: QuietFieldHome(name: name),
+      home: QuietFieldHome(name: name, store: store),
     );
   }
 }

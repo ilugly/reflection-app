@@ -2,5 +2,26 @@ abstract final class HomeCopy {
   static const question = 'Что у вас\nна уме?';
   static const invitation = 'Можно начать с одной фразы.';
   static const write = 'Записать мысль';
+  static const resume = 'Продолжить запись';
   static const entries = 'Мои записи';
+  static const readError = 'Не удалось открыть черновик.';
+}
+
+abstract final class EditorCopy {
+  static const question = 'Что произошло?';
+  static const hint = 'Опишите ситуацию одной фразой';
+  static const exampleAction = 'Показать пример';
+  static const hideExample = 'Скрыть пример';
+  static const example =
+      'Отправил идею в рабочий чат. До вечера никто не ответил.';
+  static const local = 'Черновик сохраняется на этом устройстве.';
+  static const saving = 'Сохраняем…';
+  static const saved = 'Сохранено на устройстве';
+  static const saveError = 'Не удалось сохранить изменения.';
+  static const retry = 'Повторить';
+  static const done = 'Готово';
+  static const back = 'На главную';
+  static const blank =
+      'Предыдущий текст сохранён. Можно вернуть его или написать заново.';
+  static const restore = 'Вернуть текст';
 }

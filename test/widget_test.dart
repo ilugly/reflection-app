@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:reflection_app/copy.dart';
 import 'package:reflection_app/main.dart';
 
+import 'memory_draft_store.dart';
+
 void main() {
   testWidgets('На узком экране с крупным текстом видны вопрос и оба действия', (
     tester,
@@ -14,7 +16,9 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 
-    await tester.pumpWidget(const FieldApp(name: 'Поле зрения'));
+    await tester.pumpWidget(
+      FieldApp(name: 'Поле зрения', store: MemoryDraftStore()),
+    );
     await tester.pumpAndSettle();
     expect(find.text(HomeCopy.question), findsOneWidget);
     final viewport = tester.getRect(find.byType(CustomScrollView));

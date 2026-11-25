@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
@@ -5,13 +6,61 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
 import 'copy.dart';
+import 'draft.dart';
+import 'draft_store.dart';
+import 'editor.dart';
 import 'point_field.dart';
 import 'theme.dart';
 
-class QuietFieldHome extends StatelessWidget {
-  const QuietFieldHome({super.key, required this.name});
+class QuietFieldHome extends StatefulWidget {
+  const QuietFieldHome({super.key, required this.name, required this.store});
 
   final String name;
+  final DraftStore store;
+
+  @override
+  State<QuietFieldHome> createState() => _QuietFieldHomeState();
+}
+
+class _QuietFieldHomeState extends State<QuietFieldHome> {
+  Draft? _draft;
+  bool _loading = true;
+  bool _readFailed = false;
+  bool _editorOpen = false;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_read());
+  }
+
+  Future<void> _read() async {
+    setState(() {
+      _loading = true;
+      _readFailed = false;
+    });
+    try {
+      final draft = await widget.store.read();
+      if (mounted) setState(() => _draft = draft);
+    } catch (_) {
+      if (mounted) setState(() => _readFailed = true);
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _edit() async {
+    if (_editorOpen || _loading || _readFailed) return;
+    _editorOpen = true;
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => ThoughtEditor(store: widget.store, draft: _draft),
+      ),
+    );
+    if (!mounted) return;
+    _editorOpen = false;
+    await _read();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -45,7 +94,7 @@ class QuietFieldHome extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _HomeHeader(name: name),
+                _HomeHeader(name: widget.name),
                 const SizedBox(height: 28),
                 ExcludeSemantics(
                   child: RepaintBoundary(
@@ -79,10 +128,25 @@ class QuietFieldHome extends StatelessWidget {
                 ),
                 const SizedBox(height: 32),
                 const Spacer(),
-                const _HomeAction(primary: true),
+                if (_readFailed) ...[
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: 12),
+                    child: Text(HomeCopy.readError),
+                  ),
+                  _HomeAction(
+                    primary: true,
+                    label: EditorCopy.retry,
+                    onTap: _read,
+                  ),
+                ] else
+                  _HomeAction(
+                    primary: true,
+                    label: _draft == null ? HomeCopy.write : HomeCopy.resume,
+                    onTap: _loading ? null : _edit,
+                  ),
                 const SizedBox(height: 20),
                 const Divider(height: 1, thickness: 1, color: FieldColors.line),
-                const _HomeAction(primary: false),
+                const _HomeAction(primary: false, label: HomeCopy.entries),
               ],
             ),
           ),
@@ -137,48 +201,51 @@ class _HomeHeader extends StatelessWidget {
 }
 
 class _HomeAction extends StatelessWidget {
-  const _HomeAction({required this.primary});
+  const _HomeAction({required this.primary, required this.label, this.onTap});
 
   final bool primary;
+  final String label;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final color = primary ? FieldColors.background : FieldColors.muted;
-    // Both destinations are outside the first visual checkpoint.
     return Semantics(
       button: true,
-      enabled: false,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: primary ? FieldColors.button : null,
+      enabled: onTap != null,
+      child: Material(
+        color: primary ? FieldColors.button : Colors.transparent,
+        borderRadius: BorderRadius.circular(50),
+        child: InkWell(
+          onTap: onTap,
           borderRadius: BorderRadius.circular(50),
-        ),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(minHeight: primary ? 52 : 50),
-          child: Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: primary ? 18 : 0,
-              vertical: 10,
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    primary ? HomeCopy.write : HomeCopy.entries,
-                    style: TextStyle(
-                      fontSize: primary ? 17 : 16,
-                      fontWeight: FontWeight.w500,
-                      color: color,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: primary ? 52 : 50),
+            child: Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: primary ? 18 : 0,
+                vertical: 10,
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      label,
+                      style: TextStyle(
+                        fontSize: primary ? 17 : 16,
+                        fontWeight: FontWeight.w500,
+                        color: color,
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                Icon(
-                  primary ? Icons.north_east : Icons.east,
-                  size: primary ? 25 : 20,
-                  color: color,
-                ),
-              ],
+                  const SizedBox(width: 8),
+                  Icon(
+                    primary ? Icons.north_east : Icons.east,
+                    size: primary ? 25 : 20,
+                    color: color,
+                  ),
+                ],
+              ),
             ),
           ),
         ),
