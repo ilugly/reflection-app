@@ -6,6 +6,7 @@ final class Draft {
     required this.createdAt,
     required this.updatedAt,
     required this.exerciseVersion,
+    required this.activityId,
     required this.completed,
     required Map<String, String> answers,
   }) : answers = Map.unmodifiable(answers);
@@ -15,13 +16,15 @@ final class Draft {
   final DateTime createdAt;
   final DateTime updatedAt;
   final int exerciseVersion;
+  // Absent on the original thought records.
+  final String? activityId;
   final bool completed;
   final Map<String, String> answers;
 
   String answer(String key) => answers[key] ?? '';
   String get situation => answer(situationKey);
 
-  factory Draft.start(String situation) {
+  factory Draft.start(String situation, {String? activityId}) {
     final now = DateTime.now().toUtc();
     final random = Random.secure();
     final id = List.generate(
@@ -33,6 +36,7 @@ final class Draft {
       createdAt: now,
       updatedAt: now,
       exerciseVersion: 1,
+      activityId: activityId,
       completed: false,
       answers: {situationKey: situation},
     );
@@ -53,12 +57,14 @@ final class Draft {
     createdAt: createdAt,
     updatedAt: DateTime.now().toUtc(),
     exerciseVersion: exerciseVersion,
+    activityId: activityId,
     completed: isComplete,
     answers: updatedAnswers,
   );
 
   Map<String, dynamic> toJson() => {
-    'schemaVersion': 1,
+    'schemaVersion': activityId == null ? 1 : 2,
+    if (activityId != null) 'activityId': activityId,
     'id': id,
     'state': completed ? 'completed' : 'draft',
     'createdAt': createdAt.toIso8601String(),
@@ -69,7 +75,7 @@ final class Draft {
 
   factory Draft.fromJson(Map<String, dynamic> json) {
     if (json case {
-      'schemaVersion': 1,
+      'schemaVersion': final int schema,
       'id': final String id,
       'state': final String state,
       'createdAt': final String created,
@@ -79,7 +85,10 @@ final class Draft {
     }) {
       final createdAt = DateTime.tryParse(created);
       final updatedAt = DateTime.tryParse(updated);
-      if ((state == 'draft' || state == 'completed') &&
+      final activity = json['activityId'];
+      if (((schema == 1 && activity == null) ||
+              (schema == 2 && activity is String && activity.isNotEmpty)) &&
+          (state == 'draft' || state == 'completed') &&
           id.isNotEmpty &&
           version > 0 &&
           createdAt != null &&
@@ -90,6 +99,7 @@ final class Draft {
           createdAt: createdAt.toUtc(),
           updatedAt: updatedAt.toUtc(),
           exerciseVersion: version,
+          activityId: activity as String?,
           completed: state == 'completed',
           answers: answers.cast<String, String>(),
         );

@@ -2,12 +2,19 @@ import 'copy.dart';
 import 'draft.dart';
 
 class ExerciseStep {
-  const ExerciseStep(this.key, this.question, this.hint, this.example);
+  const ExerciseStep(
+    this.key,
+    this.question,
+    this.hint,
+    this.example, [
+    this.guidance,
+  ]);
 
   final String key;
   final String question;
   final String hint;
   final String example;
+  final String? guidance;
 }
 
 const exerciseSteps = [

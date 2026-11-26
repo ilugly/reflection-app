@@ -8,7 +8,9 @@ import 'package:intl/intl.dart';
 import 'copy.dart';
 import 'draft.dart';
 import 'draft_store.dart';
-import 'editor.dart';
+import 'entry_page.dart';
+import 'screening_pages.dart';
+import 'practice_library.dart';
 import 'history.dart';
 import 'point_field.dart';
 import 'theme.dart';
@@ -51,7 +53,7 @@ class _QuietFieldHomeState extends State<QuietFieldHome> {
   }
 
   Future<void> _open(Widget page) async {
-    if (_editorOpen || _loading) return;
+    if (_editorOpen) return;
     _editorOpen = true;
     await Navigator.of(context)
         .push<void>(MaterialPageRoute(builder: (_) => page));
@@ -82,7 +84,10 @@ class _QuietFieldHomeState extends State<QuietFieldHome> {
 
   Widget _buildContent(BuildContext context, BoxConstraints bounds) {
     final inset = (bounds.maxWidth * .064).clamp(20.0, 36.0);
-    final fieldHeight = math.min(bounds.maxWidth * .62, bounds.maxHeight * .32);
+    final fieldHeight = math.min(
+      bounds.maxWidth * .52,
+      (bounds.maxHeight - 550).clamp(32.0, 220.0),
+    );
     return CustomScrollView(
       slivers: [
         SliverPadding(
@@ -93,7 +98,7 @@ class _QuietFieldHomeState extends State<QuietFieldHome> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 _HomeHeader(name: widget.name),
-                const SizedBox(height: 28),
+                const SizedBox(height: 12),
                 ExcludeSemantics(
                   child: RepaintBoundary(
                     child: SizedBox(
@@ -108,7 +113,7 @@ class _QuietFieldHomeState extends State<QuietFieldHome> {
                   child: Text(
                     HomeCopy.question,
                     style: TextStyle(
-                      fontSize: (bounds.maxWidth * .10).clamp(38.0, 56.0),
+                      fontSize: (bounds.maxWidth * .095).clamp(34.0, 48.0),
                       fontWeight: FontWeight.w500,
                       letterSpacing: -1.8,
                       height: 1.04,
@@ -124,8 +129,20 @@ class _QuietFieldHomeState extends State<QuietFieldHome> {
                     height: 1.35,
                   ),
                 ),
-                const SizedBox(height: 32),
+                const SizedBox(height: 18),
                 const Spacer(),
+                _HomeAction(
+                  primary: true,
+                  label: 'Проверить самочувствие',
+                  onTap: () => _open(ScreeningList(store: widget.store)),
+                ),
+                const SizedBox(height: 4),
+                _HomeAction(
+                  primary: false,
+                  label: 'Практики КПТ',
+                  onTap: () => _open(PracticeLibrary(store: widget.store)),
+                ),
+                const Divider(height: 1, thickness: 1, color: FieldColors.line),
                 if (_readFailed) ...[
                   const Padding(
                     padding: EdgeInsets.only(bottom: 12),
@@ -138,15 +155,16 @@ class _QuietFieldHomeState extends State<QuietFieldHome> {
                   ),
                 ] else
                   _HomeAction(
-                    primary: true,
-                    label: _draft == null ? HomeCopy.write : HomeCopy.resume,
+                    primary: false,
+                    label: _draft?.activityId != null
+                        ? 'Продолжить практику'
+                        : (_draft == null ? HomeCopy.write : HomeCopy.resume),
                     onTap: _loading
                         ? null
                         : () => _open(
-                            ThoughtEditor(store: widget.store, draft: _draft),
+                            entryPage(widget.store, _draft, EditorCopy.back),
                           ),
                   ),
-                const SizedBox(height: 20),
                 const Divider(height: 1, thickness: 1, color: FieldColors.line),
                 _HomeAction(
                   primary: false,

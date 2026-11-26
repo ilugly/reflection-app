@@ -4,7 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import 'copy.dart';
 import 'draft.dart';
 import 'draft_store.dart';
-import 'editor.dart';
+import 'entry_page.dart';
+import 'screeners.dart';
 import 'history_copy.dart';
 import 'theme.dart';
 
@@ -34,11 +35,7 @@ class _EntryHistoryState extends State<EntryHistory> {
     await Navigator.push<void>(
       context,
       MaterialPageRoute(
-        builder: (_) => ThoughtEditor(
-          store: widget.store,
-          draft: entry,
-          exitLabel: HomeCopy.entries,
-        ),
+        builder: (_) => entryPage(widget.store, entry, HomeCopy.entries),
       ),
     );
     if (!mounted) return;
@@ -88,7 +85,14 @@ class _EntryHistoryState extends State<EntryHistory> {
 
   Widget _row(Draft entry) {
     final date = DateFormat.yMMMd('ru').format(entry.updatedAt.toLocal());
-    final state = entry.completed ? HistoryCopy.finished : HistoryCopy.draft;
+    final scale = Screener.values
+        .where((s) => s.id == entry.activityId)
+        .firstOrNull;
+    final state = scale != null
+        ? '${scale.id} · ${entry.answer('score')}/6'
+        : entry.completed
+        ? HistoryCopy.finished
+        : HistoryCopy.draft;
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(vertical: 5),
       onTap: _busy ? null : () => _edit(entry),

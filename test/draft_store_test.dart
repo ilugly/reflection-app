@@ -117,4 +117,27 @@ void main() {
     await store.remove(second.id);
     expect(await store.list(), isEmpty);
   });
+  test('Записи дневника, опросника и незаконченной практики читаются из одного файла', () async {
+    final journal = Draft.start('Идея для встречи.');
+    final score = Draft.start(
+      'Тревога',
+      activityId: 'GAD-2',
+    ).withAnswer('score', '4').complete();
+    final practice = Draft.start(
+      'Отложить беспокойство',
+      activityId: 'worry_time',
+    ).withAnswer('current_step', 'appointment');
+    storedJson = jsonEncode(journal.toJson());
+    await Future.wait([store.write(score), store.write(practice)]);
+    final entries = await store.list();
+    for (final expected in [journal, score, practice]) {
+      expect(
+        entries.singleWhere((entry) => entry.id == expected.id).toJson(),
+        expected.toJson(),
+      );
+    }
+    expect((await store.read())?.id, practice.id);
+    await store.remove(practice.id);
+    expect((await store.read())?.id, journal.id);
+  });
 }

@@ -7,6 +7,8 @@ import 'draft.dart';
 import 'draft_store.dart';
 import 'exercise.dart';
 import 'theme.dart';
+import 'practices.dart';
+import 'practice_review.dart';
 
 class ThoughtEditor extends StatefulWidget {
   const ThoughtEditor({
@@ -14,11 +16,13 @@ class ThoughtEditor extends StatefulWidget {
     required this.store,
     required this.draft,
     this.exitLabel = EditorCopy.back,
+    this.practice,
   });
 
   final DraftStore store;
   final Draft? draft;
   final String exitLabel;
+  final Practice? practice;
 
   @override
   State<ThoughtEditor> createState() => _ThoughtEditorState();
@@ -27,17 +31,29 @@ class ThoughtEditor extends StatefulWidget {
 class _ThoughtEditorState extends State<ThoughtEditor> {
   late Draft? _saved = widget.draft;
   late Draft? _edited = widget.draft;
-  late final _text = TextEditingController(text: _edited?.situation);
+  late final _text = TextEditingController(text: _edited?.answer(_step.key));
   final _scroll = ScrollController();
-  int _index = 0;
+  late int _index = _initialIndex();
+  int _initialIndex() {
+    if (widget.practice == null) return 0;
+    final key = widget.draft?.answer('current_step');
+    final index = _steps.indexWhere((step) => step.key == key);
+    return index < 0 ? 0 : index;
+  }
+
   Future<void>? _writer;
   bool _failed = false;
   bool _leaving = false;
+  bool _showReview = false;
   bool _showExample = false;
 
-  ExerciseStep get _step => exerciseSteps[_index];
+  List<ExerciseStep> get _steps => widget.practice?.steps ?? exerciseSteps;
+  ExerciseStep get _step => _steps[_index];
+  Draft _practiceDraft() =>
+      _edited ??
+      Draft.start(widget.practice!.title, activityId: widget.practice!.id);
   bool get _isSituation => _step.key == Draft.situationKey;
-  bool get _isLast => _index == exerciseSteps.length - 1;
+  bool get _isLast => _index == _steps.length - 1;
   bool get _hasClearedText =>
       _isSituation && _edited != null && _text.text.trim().isEmpty;
 
@@ -49,7 +65,11 @@ class _ThoughtEditorState extends State<ThoughtEditor> {
   }
 
   void _onChange(String value) {
-    if (!_isSituation || value.trim().isNotEmpty) {
+    if (widget.practice != null) {
+      if (_edited != null || value.trim().isNotEmpty) {
+        _edited = _practiceDraft().withAnswer(_step.key, value);
+      }
+    } else if (!_isSituation || value.trim().isNotEmpty) {
       _edited = _edited?.withAnswer(_step.key, value) ?? Draft.start(value);
     }
     _save();
@@ -97,7 +117,34 @@ class _ThoughtEditorState extends State<ThoughtEditor> {
       setState(() => _leaving = false);
       return;
     }
+    if (complete && widget.practice != null) {
+      setState(() => _showReview = true);
+      return;
+    }
     Navigator.of(context).pop();
+  }
+
+  Future<void> _discardUnsaved() async {
+    final discard = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: const Text('Выйти без последних изменений?'),
+        content: const Text(
+          'Последние изменения не удалось записать на устройство.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, false),
+            child: const Text('Остаться'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, true),
+            child: const Text('Выйти'),
+          ),
+        ],
+      ),
+    );
+    if (mounted && discard == true) Navigator.pop(context);
   }
 
   void _setText(String value) {
@@ -115,6 +162,10 @@ class _ThoughtEditorState extends State<ThoughtEditor> {
       _showExample = false;
       _setText(_edited?.answer(_step.key) ?? '');
     });
+    if (widget.practice != null) {
+      _edited = _practiceDraft().withAnswer('current_step', _step.key);
+      _save();
+    }
     if (_scroll.hasClients) _scroll.jumpTo(0);
   }
 
@@ -140,12 +191,24 @@ class _ThoughtEditorState extends State<ThoughtEditor> {
 
   @override
   Widget build(BuildContext context) {
+    if (_showReview) {
+      return PracticeReview(practice: widget.practice!, entry: _saved!);
+    }
     final canAdvance = !_leaving && !_failed;
     final canFinish = canAdvance && !_hasClearedText;
     return PopScope<void>(
-      canPop: _index == 0 && _writer == null && !_failed,
+      canPop:
+          (widget.practice != null || _index == 0) &&
+          _writer == null &&
+          !_failed,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _back();
+        if (!didPop) {
+          if (widget.practice != null) {
+            unawaited(_leave());
+          } else {
+            _back();
+          }
+        }
       },
       child: Scaffold(
         body: SafeArea(
@@ -159,13 +222,13 @@ class _ThoughtEditorState extends State<ThoughtEditor> {
                   Row(
                     children: [
                       IconButton(
-                        tooltip: _isSituation
+                        tooltip: _index == 0
                             ? widget.exitLabel
                             : EditorCopy.previous,
                         icon: const Icon(Icons.arrow_back),
                         onPressed: _leaving ? null : _back,
                       ),
-                      if (!_isSituation) ...[
+                      if (_index > 0) ...[
                         const Spacer(),
                         Flexible(
                           child: TextButton(
@@ -181,7 +244,9 @@ class _ThoughtEditorState extends State<ThoughtEditor> {
                     Padding(
                       padding: const EdgeInsets.only(bottom: 10),
                       child: Text(
-                        EditorCopy.optional(_index, exerciseSteps.length - 1),
+                        widget.practice == null
+                            ? EditorCopy.optional(_index, _steps.length - 1)
+                            : '${widget.practice!.title} · шаг ${_index + 1} из ${_steps.length}',
                         style: const TextStyle(color: FieldColors.muted),
                       ),
                     ),
@@ -198,6 +263,36 @@ class _ThoughtEditorState extends State<ThoughtEditor> {
                     ),
                   ),
                   const SizedBox(height: 20),
+                  if (_step.guidance case final guidance?) ...[
+                    Text(
+                      guidance,
+                      style: const TextStyle(fontSize: 18, height: 1.45),
+                    ),
+                    const SizedBox(height: 20),
+                  ],
+                  if (widget.practice != null && _isLast) ...[
+                    const Text('Как вы себя чувствуете после практики?'),
+                    Wrap(
+                      spacing: 8,
+                      children: [
+                        for (final outcome in practiceOutcomes.entries)
+                          ChoiceChip(
+                            label: Text(outcome.value),
+                            selected: _edited?.answer('outcome') == outcome.key,
+                            onSelected: _leaving
+                                ? null
+                                : (selected) {
+                                    _edited = _practiceDraft().withAnswer(
+                                      'outcome',
+                                      selected ? outcome.key : '',
+                                    );
+                                    _save();
+                                  },
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                  ],
                   TextField(
                     controller: _text,
                     readOnly: _leaving,
@@ -208,6 +303,9 @@ class _ThoughtEditorState extends State<ThoughtEditor> {
                     autocorrect: false,
                     onChanged: _onChange,
                     decoration: InputDecoration(
+                      labelText: widget.practice == null
+                          ? null
+                          : 'Заметка по желанию',
                       hintText: _step.hint,
                       border: const OutlineInputBorder(),
                       alignLabelWithHint: true,
@@ -225,6 +323,11 @@ class _ThoughtEditorState extends State<ThoughtEditor> {
                       ),
                     ),
                   ),
+                  if (_failed)
+                    TextButton(
+                      onPressed: _discardUnsaved,
+                      child: const Text('Выйти без последних изменений'),
+                    ),
                   if (_failed || _hasClearedText)
                     Align(
                       alignment: Alignment.centerLeft,
@@ -268,7 +371,7 @@ class _ThoughtEditorState extends State<ThoughtEditor> {
                     FilledButton(
                       onPressed: canAdvance ? () => _goTo(_index + 1) : null,
                       child: Text(
-                        _text.text.trim().isEmpty
+                        widget.practice == null && _text.text.trim().isEmpty
                             ? EditorCopy.skip
                             : EditorCopy.next,
                       ),
@@ -280,7 +383,7 @@ class _ThoughtEditorState extends State<ThoughtEditor> {
                           : null,
                       child: const Text(EditorCopy.done),
                     )
-                  else
+                  else if (widget.practice == null)
                     TextButton(
                       onPressed: canFinish
                           ? () => _leave(complete: true)

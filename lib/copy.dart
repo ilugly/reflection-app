@@ -1,6 +1,7 @@
 abstract final class HomeCopy {
-  static const question = 'Что у вас\nна уме?';
-  static const invitation = 'Можно начать с одной фразы.';
+  static const question = 'Что вам сейчас\nпомогло бы?';
+  static const invitation =
+      'Можно выбрать упражнение, пройти короткий опросник или записать мысль.';
   static const write = 'Записать мысль';
   static const resume = 'Продолжить запись';
   static const entries = 'Мои записи';
