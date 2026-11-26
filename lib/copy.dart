@@ -20,6 +20,12 @@ abstract final class EditorCopy {
   static const saveError = 'Не удалось сохранить изменения.';
   static const retry = 'Повторить';
   static const done = 'Готово';
+  static const details = 'Разобрать подробнее';
+  static const next = 'Далее';
+  static const skip = 'Пропустить';
+  static const previous = 'Предыдущий вопрос';
+  static String optional(int number, int total) =>
+      'По желанию · $number из $total';
   static const back = 'На главную';
   static const blank =
       'Предыдущий текст сохранён. Можно вернуть его или написать заново.';

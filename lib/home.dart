@@ -9,6 +9,7 @@ import 'copy.dart';
 import 'draft.dart';
 import 'draft_store.dart';
 import 'editor.dart';
+import 'history.dart';
 import 'point_field.dart';
 import 'theme.dart';
 
@@ -49,14 +50,11 @@ class _QuietFieldHomeState extends State<QuietFieldHome> {
     }
   }
 
-  Future<void> _edit() async {
-    if (_editorOpen || _loading || _readFailed) return;
+  Future<void> _open(Widget page) async {
+    if (_editorOpen || _loading) return;
     _editorOpen = true;
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute(
-        builder: (_) => ThoughtEditor(store: widget.store, draft: _draft),
-      ),
-    );
+    await Navigator.of(context)
+        .push<void>(MaterialPageRoute(builder: (_) => page));
     if (!mounted) return;
     _editorOpen = false;
     await _read();
@@ -142,11 +140,21 @@ class _QuietFieldHomeState extends State<QuietFieldHome> {
                   _HomeAction(
                     primary: true,
                     label: _draft == null ? HomeCopy.write : HomeCopy.resume,
-                    onTap: _loading ? null : _edit,
+                    onTap: _loading
+                        ? null
+                        : () => _open(
+                            ThoughtEditor(store: widget.store, draft: _draft),
+                          ),
                   ),
                 const SizedBox(height: 20),
                 const Divider(height: 1, thickness: 1, color: FieldColors.line),
-                const _HomeAction(primary: false, label: HomeCopy.entries),
+                _HomeAction(
+                  primary: false,
+                  label: HomeCopy.entries,
+                  onTap: _loading
+                      ? null
+                      : () => _open(EntryHistory(store: widget.store)),
+                ),
               ],
             ),
           ),

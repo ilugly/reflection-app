@@ -74,4 +74,47 @@ void main() {
     expect(updated.situation, 'Ответ пришёл позже.');
     expect(updated.answers['optional'], 'Вымышленный ответ.');
   });
+  test('Черновик v1 остаётся в истории после создания второй записи', () async {
+    final original = Draft.start('Отправил идею в рабочий чат.');
+    storedJson = jsonEncode(original.toJson());
+    expect((await store.list()).single.id, original.id);
+    final another = Draft.start('Расскажу об идее на встрече.');
+    await store.write(another);
+    final collection = jsonDecode(storedJson!) as Map<String, dynamic>;
+    expect(collection['schemaVersion'], 2);
+    final restored = (await store.list()).singleWhere(
+      (entry) => entry.id == original.id,
+    );
+    expect(restored.toJson(), original.toJson());
+    expect((await store.list()).map((draft) => draft.id), [
+      another.id,
+      original.id,
+    ]);
+  });
+
+  test('Параллельные сохранения и повторное завершение сохраняют обе записи без дубля', () async {
+    final first = Draft.start('До вечера не было ответа.');
+    final second = Draft.start('Созвонились с коллегой.');
+    await Future.wait([store.write(first), store.write(second)]);
+    final complete = first.withAnswer('emotion', 'Беспокойство').complete();
+    await store.write(complete);
+    await store.write(complete);
+    final entries = await store.list();
+    expect(entries, hasLength(2));
+    expect((await store.read())!.id, second.id);
+    final finished = entries.singleWhere((entry) => entry.id == first.id);
+    expect(finished.completed, isTrue);
+    expect(finished.answer('emotion'), 'Беспокойство');
+    expect(finished.answer('optional-new'), isEmpty);
+    final revised = finished.withAnswer('emotion', '');
+    await store.write(revised);
+    expect(
+      (await store.list()).singleWhere((entry) => entry.id == first.id).answers,
+      isNot(contains('emotion')),
+    );
+    await store.remove(first.id);
+    expect((await store.list()).single.id, second.id);
+    await store.remove(second.id);
+    expect(await store.list(), isEmpty);
+  });
 }

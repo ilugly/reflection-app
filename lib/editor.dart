@@ -5,13 +5,20 @@ import 'package:material_ui/material_ui.dart';
 import 'copy.dart';
 import 'draft.dart';
 import 'draft_store.dart';
+import 'exercise.dart';
 import 'theme.dart';
 
 class ThoughtEditor extends StatefulWidget {
-  const ThoughtEditor({super.key, required this.store, required this.draft});
+  const ThoughtEditor({
+    super.key,
+    required this.store,
+    required this.draft,
+    this.exitLabel = EditorCopy.back,
+  });
 
   final DraftStore store;
   final Draft? draft;
+  final String exitLabel;
 
   @override
   State<ThoughtEditor> createState() => _ThoughtEditorState();
@@ -19,40 +26,53 @@ class ThoughtEditor extends StatefulWidget {
 
 class _ThoughtEditorState extends State<ThoughtEditor> {
   late Draft? _saved = widget.draft;
-  late final _text = TextEditingController(text: _saved?.situation);
+  late Draft? _edited = widget.draft;
+  late final _text = TextEditingController(text: _edited?.situation);
+  final _scroll = ScrollController();
+  int _index = 0;
   Future<void>? _writer;
   bool _failed = false;
   bool _leaving = false;
   bool _showExample = false;
 
-  bool get _needsWrite =>
-      _text.text.trim().isNotEmpty && _text.text != _saved?.situation;
+  ExerciseStep get _step => exerciseSteps[_index];
+  bool get _isSituation => _step.key == Draft.situationKey;
+  bool get _isLast => _index == exerciseSteps.length - 1;
+  bool get _hasClearedText =>
+      _isSituation && _edited != null && _text.text.trim().isEmpty;
 
   @override
   void dispose() {
+    _scroll.dispose();
     _text.dispose();
     super.dispose();
   }
 
+  void _onChange(String value) {
+    if (!_isSituation || value.trim().isNotEmpty) {
+      _edited = _edited?.withAnswer(_step.key, value) ?? Draft.start(value);
+    }
+    _save();
+  }
+
   // Start on the first edit. While one write is pending, keep only the latest
-  // input. The next write always follows the previous acknowledgement.
+  // snapshot, including edits made on another step or completion of the entry.
   void _save() {
     setState(() {
       _failed = false;
-      if (_needsWrite) _writer ??= Future.microtask(_writeLatest);
+      if (_edited != _saved) _writer ??= Future.microtask(_writeLatest);
     });
   }
 
   Future<void> _writeLatest() async {
     try {
-      while (mounted && _needsWrite) {
-        final value = _text.text;
-        final draft = _saved?.withSituation(value) ?? Draft.start(value);
+      while (mounted && _edited != _saved) {
+        final draft = _edited!;
         try {
           await widget.store.write(draft);
           _saved = draft;
         } catch (_) {
-          if (!mounted || _text.text == value) {
+          if (_edited == draft) {
             _failed = true;
             break;
           }
@@ -64,9 +84,13 @@ class _ThoughtEditorState extends State<ThoughtEditor> {
     }
   }
 
-  Future<void> _leave() async {
+  Future<void> _leave({bool complete = false}) async {
     if (_leaving || _failed) return;
     setState(() => _leaving = true);
+    if (complete && _edited != null && !_edited!.completed) {
+      _edited = _edited!.complete();
+      _save();
+    }
     await _writer;
     if (!mounted) return;
     if (_failed) {
@@ -76,16 +100,36 @@ class _ThoughtEditorState extends State<ThoughtEditor> {
     Navigator.of(context).pop();
   }
 
-  void _restore() {
-    final previous = _saved!.situation;
+  void _setText(String value) {
     _text.value = TextEditingValue(
-      text: previous,
-      selection: TextSelection.collapsed(offset: previous.length),
+      text: value,
+      selection: TextSelection.collapsed(offset: value.length),
     );
-    _save();
   }
 
-  bool get _hasClearedText => _saved != null && _text.text.trim().isEmpty;
+  void _goTo(int index) {
+    if (_leaving) return;
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _index = index;
+      _showExample = false;
+      _setText(_edited?.answer(_step.key) ?? '');
+    });
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+  }
+
+  void _back() {
+    if (_index > 0) {
+      _goTo(_index - 1);
+    } else {
+      unawaited(_leave());
+    }
+  }
+
+  void _restore() {
+    _setText(_edited!.situation);
+    setState(() {});
+  }
 
   String get _status {
     if (_failed) return EditorCopy.saveError;
@@ -96,10 +140,12 @@ class _ThoughtEditorState extends State<ThoughtEditor> {
 
   @override
   Widget build(BuildContext context) {
+    final canAdvance = !_leaving && !_failed;
+    final canFinish = canAdvance && !_hasClearedText;
     return PopScope<void>(
-      canPop: _writer == null && !_failed,
+      canPop: _index == 0 && _writer == null && !_failed,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) unawaited(_leave());
+        if (!didPop) _back();
       },
       child: Scaffold(
         body: SafeArea(
@@ -107,22 +153,43 @@ class _ThoughtEditorState extends State<ThoughtEditor> {
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 600),
               child: ListView(
+                controller: _scroll,
                 padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
                 children: [
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: IconButton(
-                      tooltip: EditorCopy.back,
-                      icon: const Icon(Icons.arrow_back),
-                      onPressed: _leaving ? null : _leave,
-                    ),
+                  Row(
+                    children: [
+                      IconButton(
+                        tooltip: _isSituation
+                            ? widget.exitLabel
+                            : EditorCopy.previous,
+                        icon: const Icon(Icons.arrow_back),
+                        onPressed: _leaving ? null : _back,
+                      ),
+                      if (!_isSituation) ...[
+                        const Spacer(),
+                        Flexible(
+                          child: TextButton(
+                            onPressed: canAdvance ? () => _leave() : null,
+                            child: Text(widget.exitLabel),
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                   const SizedBox(height: 22),
+                  if (!_isSituation)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Text(
+                        EditorCopy.optional(_index, exerciseSteps.length - 1),
+                        style: const TextStyle(color: FieldColors.muted),
+                      ),
+                    ),
                   Semantics(
                     header: true,
-                    child: const Text(
-                      EditorCopy.question,
-                      style: TextStyle(
+                    child: Text(
+                      _step.question,
+                      style: const TextStyle(
                         fontSize: 36,
                         height: 1.12,
                         letterSpacing: -1.2,
@@ -139,10 +206,10 @@ class _ThoughtEditorState extends State<ThoughtEditor> {
                     textCapitalization: TextCapitalization.sentences,
                     enableIMEPersonalizedLearning: false,
                     autocorrect: false,
-                    onChanged: (_) => _save(),
-                    decoration: const InputDecoration(
-                      hintText: EditorCopy.hint,
-                      border: OutlineInputBorder(),
+                    onChanged: _onChange,
+                    decoration: InputDecoration(
+                      hintText: _step.hint,
+                      border: const OutlineInputBorder(),
                       alignLabelWithHint: true,
                     ),
                   ),
@@ -181,21 +248,45 @@ class _ThoughtEditorState extends State<ThoughtEditor> {
                     ),
                   ),
                   if (_showExample)
-                    const Padding(
-                      padding: EdgeInsets.only(bottom: 12),
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
                       child: Text(
-                        EditorCopy.example,
-                        style: TextStyle(
+                        _step.example,
+                        style: const TextStyle(
                           color: FieldColors.muted,
                           fontStyle: FontStyle.italic,
                         ),
                       ),
                     ),
                   const SizedBox(height: 12),
-                  FilledButton(
-                    onPressed: _leaving || _failed ? null : _leave,
-                    child: const Text(EditorCopy.done),
-                  ),
+                  if (_isSituation && _edited != null)
+                    OutlinedButton(
+                      onPressed: canFinish ? () => _goTo(1) : null,
+                      child: const Text(EditorCopy.details),
+                    ),
+                  if (!_isSituation && !_isLast)
+                    FilledButton(
+                      onPressed: canAdvance ? () => _goTo(_index + 1) : null,
+                      child: Text(
+                        _text.text.trim().isEmpty
+                            ? EditorCopy.skip
+                            : EditorCopy.next,
+                      ),
+                    ),
+                  if (_isSituation || _isLast)
+                    FilledButton(
+                      onPressed: canFinish
+                          ? () => _leave(complete: true)
+                          : null,
+                      child: const Text(EditorCopy.done),
+                    )
+                  else
+                    TextButton(
+                      onPressed: canFinish
+                          ? () => _leave(complete: true)
+                          : null,
+                      child: const Text(EditorCopy.done),
+                    ),
                 ],
               ),
             ),

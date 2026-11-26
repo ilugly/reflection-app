@@ -6,6 +6,7 @@ final class Draft {
     required this.createdAt,
     required this.updatedAt,
     required this.exerciseVersion,
+    required this.completed,
     required Map<String, String> answers,
   }) : answers = Map.unmodifiable(answers);
 
@@ -14,9 +15,11 @@ final class Draft {
   final DateTime createdAt;
   final DateTime updatedAt;
   final int exerciseVersion;
+  final bool completed;
   final Map<String, String> answers;
 
-  String get situation => answers[situationKey] ?? '';
+  String answer(String key) => answers[key] ?? '';
+  String get situation => answer(situationKey);
 
   factory Draft.start(String situation) {
     final now = DateTime.now().toUtc();
@@ -30,22 +33,34 @@ final class Draft {
       createdAt: now,
       updatedAt: now,
       exerciseVersion: 1,
+      completed: false,
       answers: {situationKey: situation},
     );
   }
 
-  Draft withSituation(String situation) => Draft._(
+  Draft withSituation(String situation) => withAnswer(situationKey, situation);
+
+  Draft withAnswer(String key, String value) {
+    final updated = {...answers, key: value};
+    if (key != situationKey && value.trim().isEmpty) updated.remove(key);
+    return _edited(updated, completed);
+  }
+
+  Draft complete() => completed ? this : _edited(answers, true);
+
+  Draft _edited(Map<String, String> updatedAnswers, bool isComplete) => Draft._(
     id: id,
     createdAt: createdAt,
     updatedAt: DateTime.now().toUtc(),
     exerciseVersion: exerciseVersion,
-    answers: {...answers, situationKey: situation},
+    completed: isComplete,
+    answers: updatedAnswers,
   );
 
   Map<String, dynamic> toJson() => {
     'schemaVersion': 1,
     'id': id,
-    'state': 'draft',
+    'state': completed ? 'completed' : 'draft',
     'createdAt': createdAt.toIso8601String(),
     'updatedAt': updatedAt.toIso8601String(),
     'exerciseVersion': exerciseVersion,
@@ -56,7 +71,7 @@ final class Draft {
     if (json case {
       'schemaVersion': 1,
       'id': final String id,
-      'state': 'draft',
+      'state': final String state,
       'createdAt': final String created,
       'updatedAt': final String updated,
       'exerciseVersion': final int version,
@@ -64,7 +79,8 @@ final class Draft {
     }) {
       final createdAt = DateTime.tryParse(created);
       final updatedAt = DateTime.tryParse(updated);
-      if (id.isNotEmpty &&
+      if ((state == 'draft' || state == 'completed') &&
+          id.isNotEmpty &&
           version > 0 &&
           createdAt != null &&
           updatedAt != null &&
@@ -74,6 +90,7 @@ final class Draft {
           createdAt: createdAt.toUtc(),
           updatedAt: updatedAt.toUtc(),
           exerciseVersion: version,
+          completed: state == 'completed',
           answers: answers.cast<String, String>(),
         );
       }
