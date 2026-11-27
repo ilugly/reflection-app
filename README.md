@@ -16,12 +16,17 @@
 
 GitHub Actions проверяет приложение и публикует подписанный `reflection-app.apk` после пуша в `main`. APK доступен в приватном репозитории. [Последний выпуск](https://github.com/ilugly/reflection-app/releases/latest) · [Сборки](https://github.com/ilugly/reflection-app/actions/workflows/android-release.yml)
 
-1. Установите на телефон [Obtainium](https://obtainium.imranr.dev/).
-2. Создайте [fine-grained токен GitHub](https://github.com/settings/personal-access-tokens/new?name=Reflection%20App%20Obtainium&target_name=ilugly&contents=read) для `ilugly`. В **Repository access** выберите **Only select repositories** и `reflection-app`. Разрешение репозитория — **Contents → Read-only**. Укажите срок действия, скопируйте токен и вставьте его в Obtainium (**Settings → Source Specific → GitHub Personal Access Token**). После истечения срока замените токен.
-3. В **Add app** вставьте `https://github.com/ilugly/reflection-app` и установите «Поле зрения» через Obtainium. При первом запуске установщика Android попросит разрешить Obtainium установку приложений.
-4. В **Settings → Updates** включите **Enable background silent installs**. Android 12 и новее поддерживает фоновые обновления при первой установке через Obtainium. Версия появится на телефоне после очередной фоновой проверки. На более старых версиях Android установку нужно подтвердить. [Как работает фоновая установка](https://wiki.obtainium.imranr.dev/app_tracking/#silent-installation)
+**На телефоне.** Войдите в GitHub в браузере, скачайте `reflection-app.apk` и откройте файл. Если Android попросит, разрешите этому браузеру или файловому менеджеру устанавливать приложения. При следующем выпуске откройте новый APK и нажмите «Обновить». [Скачать APK](https://github.com/ilugly/reflection-app/releases/latest/download/reflection-app.apk)
 
-Обновления подписанных выпусков сохраняют записи. Если на телефоне уже есть сборка с отладочной подписью, Android отклонит выпуск с новым ключом. Удаление старой сборки сотрёт её локальные записи.
+**С ноутбука по USB.** Скачайте APK на ноутбук, включите отладку по USB на телефоне и подтвердите подключение на экране телефона. Из корня проекта выполните команду с путём к скачанному файлу.
+
+```sh
+./scripts/install-android.sh ~/Downloads/reflection-app.apk
+```
+
+Скрипт находит ADB из Android SDK и запускает `adb install -r`. Обе операции выполняются вручную и сохраняют данные предыдущего релиза.
+
+Если на телефоне уже есть сборка с отладочной подписью, Android отклонит выпуск с релизным ключом. Удаление старой сборки сотрёт её локальные записи.
 
 ## Работа между чатами
 
