@@ -6,7 +6,7 @@ GitHub Actions после пуша в `main` проверяет проект, п
 
 На Android первый выпуск устанавливается через Obtainium. Инструкция по настройке токена и фоновых обновлений находится в [README](README.md#установка-и-обновления-на-android). Проверки iOS в эту задачу не входят.
 
-`flutter pub get --enforce-lockfile`, `flutter analyze --no-pub`, `flutter test --no-pub` (23 теста) и `actionlint` прошли. Следующая проверка — скачать APK из GitHub Releases и установить его поверх предыдущей сборки с тем же ключом на эмуляторе Android.
+`flutter pub get --enforce-lockfile`, `flutter analyze --no-pub`, `flutter test --no-pub` (23 теста) и `actionlint` прошли. На GitHub `sdkmanager` вызывается по пути из `ANDROID_HOME`, так как Ubuntu-образ не добавляет его в `PATH`. Следующая проверка — скачать APK из GitHub Releases и установить его поверх предыдущей сборки с тем же ключом на эмуляторе Android.
 
 ## Текущий этап · 26 ноября 2026
 
