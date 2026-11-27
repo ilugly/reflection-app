@@ -6,6 +6,9 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+val releaseKeystorePath = providers.environmentVariable("ANDROID_KEYSTORE_PATH").orNull
+val releaseKeystorePassword = providers.environmentVariable("ANDROID_KEYSTORE_PASSWORD").orNull
+
 android {
     namespace = "dev.local.reflection_app"
     compileSdk = flutter.compileSdkVersion
@@ -34,11 +37,22 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (releaseKeystorePath != null) {
+            require(!releaseKeystorePassword.isNullOrBlank()) { "ANDROID_KEYSTORE_PASSWORD is missing" }
+            create("release") {
+                storeFile = file(releaseKeystorePath)
+                storeType = "PKCS12"
+                storePassword = releaseKeystorePassword
+                keyAlias = "reflection-app"
+                keyPassword = releaseKeystorePassword
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
 }

@@ -12,6 +12,17 @@
 
 ![Главная на Android](docs/self-help-home-android.png)
 
+## Установка и обновления на Android
+
+GitHub Actions проверяет приложение и публикует подписанный `reflection-app.apk` после пуша в `main`. APK доступен в приватном репозитории. [Последний выпуск](https://github.com/ilugly/reflection-app/releases/latest) · [Сборки](https://github.com/ilugly/reflection-app/actions/workflows/android-release.yml)
+
+1. Установите на телефон [Obtainium](https://obtainium.imranr.dev/).
+2. Создайте [fine-grained токен GitHub](https://github.com/settings/personal-access-tokens/new?name=Reflection%20App%20Obtainium&target_name=ilugly&contents=read) для `ilugly`. В **Repository access** выберите **Only select repositories** и `reflection-app`. Разрешение репозитория — **Contents → Read-only**. Укажите срок действия, скопируйте токен и вставьте в настройки источника **GitHub → GitHub Personal Access Token** в Obtainium. После истечения срока замените токен.
+3. В **Add app** вставьте `https://github.com/ilugly/reflection-app` и установите «Поле зрения» через Obtainium. При первом запуске установщика Android попросит разрешить Obtainium установку приложений.
+4. В **Settings → Updates** включите **Enable background silent installs**. Android 12 и новее поддерживает фоновые обновления при первой установке через Obtainium. Версия появится на телефоне после очередной фоновой проверки. На более старых версиях Android установку нужно подтвердить. [Как работает фоновая установка](https://wiki.obtainium.imranr.dev/app_tracking/#silent-installation)
+
+Обновления подписанных выпусков сохраняют записи. Если на телефоне уже есть сборка с отладочной подписью, Android отклонит выпуск с новым ключом. Удаление старой сборки сотрёт её локальные записи.
+
 ## Работа между чатами
 
 В начале сессии сверь рабочую копию с GitHub, прочитай STATUS.md и осмотри уже написанный код. Сохрани работу из предыдущей сессии, в том числе незакоммиченные изменения. Выполняй текущий этап до его критерия готовности.
@@ -32,7 +43,7 @@ flutter devices
 
 На Android запустите эмулятор и выполните `flutter run -d emulator-5554`, подставив идентификатор из `flutter devices`. На Mac с iOS runtime откройте Simulator командой `open -a Simulator`, затем выполните `flutter run -d <UDID>`. Конкретные пути к SDK на рабочем Mac и результаты проверки каждой платформы приведены в [STATUS.md](STATUS.md).
 
-Для локальной установки оптимизированной Android-сборки выполните `flutter build apk --release`. Файл появится в `build/app/outputs/flutter-apk/app-release.apk`. Текущая конфигурация подписывает его отладочным ключом разработчика. До публикации в магазине потребуется релизная подпись.
+Для локальной установки оптимизированной Android-сборки выполните `flutter build apk --release`. Файл появится в `build/app/outputs/flutter-apk/app-release.apk`. Без `ANDROID_KEYSTORE_PATH` и `ANDROID_KEYSTORE_PASSWORD` локальная сборка подписывается отладочным ключом. Workflow использует один PKCS12-ключ с псевдонимом `reflection-app` из секретов `ANDROID_KEYSTORE_BASE64` и `ANDROID_KEYSTORE_PASSWORD`. Сохраните резервную копию этого ключа и пароля для будущих обновлений.
 
 Для проверки восстановления введите вымышленную фразу, дождитесь «Сохранено на устройстве» и принудительно закройте приложение. На Android для этого подходит `adb shell am force-stop dev.local.reflection_app`. Снова откройте приложение с рабочего стола и нажмите «Продолжить запись».
 
