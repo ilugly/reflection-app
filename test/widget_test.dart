@@ -1,35 +1,178 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:reflection_app/copy.dart';
+import 'package:reflection_app/draft.dart';
 import 'package:reflection_app/main.dart';
 
 import 'memory_draft_store.dart';
 
+void setScreen(WidgetTester tester, Size size) {
+  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize = size;
+  addTearDown(tester.view.resetDevicePixelRatio);
+  addTearDown(tester.view.resetPhysicalSize);
+}
+
+Future<void> tap(WidgetTester tester, String label) async {
+  final target = find.text(label).hitTestable();
+  expect(target, findsOneWidget);
+  await tester.tap(target);
+  await tester.pumpAndSettle();
+}
+
 void main() {
-  testWidgets('На узком экране с крупным текстом видны вопрос и оба действия', (
+  for (final size in [const Size(360, 640), const Size(390, 844)]) {
+    testWidgets('Главная $size целиком видна с прежним черновиком и без него', (
+      tester,
+    ) async {
+      setScreen(tester, size);
+      tester.view.padding = const FakeViewPadding(top: 24, bottom: 24);
+      addTearDown(tester.view.resetPadding);
+      final store = MemoryDraftStore();
+      for (final hasDraft in [false, true]) {
+        if (hasDraft) await store.write(Draft.start('Старый черновик'));
+        await tester.pumpWidget(
+          FieldApp(key: ValueKey(hasDraft), name: 'Поле зрения', store: store),
+        );
+        await tester.pumpAndSettle();
+        for (final label in [
+          HomeCopy.question,
+          'Откладываю решение',
+          'Откладываю разговор',
+          'Нужна помощь',
+          'Сейчас',
+          'Практики',
+          'Моё',
+        ]) {
+          expect(find.text(label).hitTestable(), findsOneWidget);
+        }
+      }
+    });
+  }
+
+  testWidgets('Обе ситуации показывают действие за два нажатия без записи', (
     tester,
   ) async {
-    tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = const Size(320, 568);
-    tester.platformDispatcher.textScaleFactorTestValue = 2;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    setScreen(tester, const Size(360, 640));
+    final store = MemoryDraftStore();
+    await tester.pumpWidget(FieldApp(name: 'Поле зрения', store: store));
+    await tester.pumpAndSettle();
 
-    await tester.pumpWidget(
-      FieldApp(name: 'Поле зрения', store: MemoryDraftStore()),
+    await tap(tester, 'Откладываю решение');
+    expect(
+      find.text('Какой конкретный факт изменил бы выбор?'),
+      findsOneWidget,
     );
+    await tap(tester, 'Нужно уточнить');
+    expect(
+      find.text('Задайте один конкретный вопрос').hitTestable(),
+      findsOneWidget,
+    );
+    await tap(tester, 'Завершить');
+    expect(find.text(HomeCopy.question), findsOneWidget);
+
+    await tap(tester, 'Откладываю разговор');
+    expect(find.text('Чего хочется от разговора?'), findsOneWidget);
+    await tap(tester, 'Попросить');
+    expect(
+      find.text('«Можно сегодня на пять минут сверить сроки?»').hitTestable(),
+      findsOneWidget,
+    );
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Чего хочется от разговора?'), findsOneWidget);
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.text(HomeCopy.question), findsOneWidget);
-    final viewport = tester.getRect(find.byType(CustomScrollView));
-    for (final label in [HomeCopy.write, HomeCopy.entries]) {
-      final action = find.text(label);
-      await tester.ensureVisible(action);
-      await tester.pumpAndSettle();
-      final rect = tester.getRect(action);
-      expect(rect.top, greaterThanOrEqualTo(viewport.top));
-      expect(rect.bottom, lessThanOrEqualTo(viewport.bottom));
+    expect(await store.list(), isEmpty);
+  });
+
+  testWidgets('Опасная ситуация ведёт к помощи и обратно на главную', (
+    tester,
+  ) async {
+    final store = MemoryDraftStore();
+    await tester.pumpWidget(FieldApp(name: 'Поле зрения', store: store));
+    await tester.pumpAndSettle();
+
+    await tap(tester, 'Откладываю разговор');
+    await tap(tester, 'Ситуация небезопасна');
+    expect(find.text('Если ситуация небезопасна'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text(HomeCopy.question), findsOneWidget);
+    expect(await store.list(), isEmpty);
+  });
+
+  testWidgets('После практики системный возврат сохраняет исходную вкладку', (
+    tester,
+  ) async {
+    final store = MemoryDraftStore();
+    await tester.pumpWidget(FieldApp(name: 'Поле зрения', store: store));
+    await tester.pumpAndSettle();
+
+    await tap(tester, 'Практики');
+    await tap(tester, 'Откладываю или избегаю');
+    await tap(tester, 'Приблизиться маленьким шагом');
+    await tap(tester, 'Начать практику');
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Практики КПТ'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+      1,
+    );
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text(HomeCopy.question), findsOneWidget);
+  });
+
+  testWidgets('На 320 px и 200% действие доступно с открытой клавиатурой', (
+    tester,
+  ) async {
+    setScreen(tester, const Size(320, 640));
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    addTearDown(tester.view.resetViewInsets);
+    final semantics = tester.ensureSemantics();
+
+    final store = MemoryDraftStore();
+    await tester.pumpWidget(FieldApp(name: 'Поле зрения', store: store));
+    await tester.pumpAndSettle();
+    for (final tab in ['Сейчас', 'Практики', 'Моё']) {
+      expect(find.text(tab).hitTestable(), findsOneWidget);
     }
+    final decision = find.text('Откладываю решение');
+    await tester.scrollUntilVisible(decision, 120);
+    await tester.ensureVisible(decision);
+    await tester.pumpAndSettle();
+    await tap(tester, 'Откладываю решение');
+    final own = find.text('Свой вариант');
+    await tester.scrollUntilVisible(own, 150);
+    await tester.ensureVisible(own);
+    await tester.pumpAndSettle();
+    await tap(tester, 'Свой вариант');
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+    final note = find.text('Добавить заметку');
+    await tester.scrollUntilVisible(note, 140);
+    await tester.ensureVisible(note);
+    await tester.pumpAndSettle();
+    await tap(tester, 'Добавить заметку');
+    await tester.enterText(find.byType(EditableText), 'Спрошу после встречи.');
+    tester.view.viewInsets = const FakeViewPadding(bottom: 260);
+    await tester.pumpAndSettle();
+    final finish = find.text('Завершить').hitTestable();
+    expect(tester.getRect(finish).bottom, lessThan(380));
+    await tap(tester, 'Завершить');
+    tester.view.resetViewInsets();
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+      0,
+    );
+    expect(await store.list(), isEmpty);
     expect(tester.takeException(), isNull);
+    semantics.dispose();
   });
 }

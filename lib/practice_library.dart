@@ -8,37 +8,30 @@ import 'practices.dart';
 import 'practice_review.dart';
 
 class PracticeLibrary extends StatelessWidget {
-  const PracticeLibrary({super.key, required this.store, this.concern});
+  const PracticeLibrary({
+    super.key,
+    required this.store,
+    required this.concern,
+  });
   final DraftStore store;
-  final Concern? concern;
+  final Concern concern;
 
   @override
   Widget build(BuildContext context) => HelpPage(
     title: 'Практики КПТ',
     children: [
-      HelpHeading(concern?.label ?? 'Что сейчас беспокоит?'),
-      if (concern == null)
-        for (final group in Concern.values)
-          HelpLink(
-            group.label,
-            practices.where((p) => p.concerns.contains(group)).first.method,
-            () => openHelpPage(
-              context,
-              PracticeLibrary(store: store, concern: group),
-            ),
-          )
-      else
-        for (final practice in practices.where(
-          (p) => p.concerns.contains(concern),
-        ))
-          HelpLink(
-            practice.title,
-            practice.description,
-            () => openHelpPage(
-              context,
-              PracticeDetail(store: store, practice: practice),
-            ),
+      HelpHeading(concern.label),
+      for (final practice in practices.where(
+        (p) => p.concerns.contains(concern),
+      ))
+        HelpLink(
+          practice.title,
+          practice.description,
+          () => openHelpPage(
+            context,
+            PracticeDetail(store: store, practice: practice),
           ),
+        ),
     ],
   );
 }

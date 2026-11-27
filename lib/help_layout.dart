@@ -8,9 +8,11 @@ class HelpPage extends StatelessWidget {
     required this.title,
     required this.children,
     this.pageKey,
+    this.footer,
   });
   final String title;
   final Key? pageKey;
+  final Widget? footer;
   final List<Widget> children;
 
   @override
@@ -21,10 +23,22 @@ class HelpPage extends StatelessWidget {
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 600),
-          child: ListView(
-            key: pageKey,
-            padding: const EdgeInsets.fromLTRB(24, 12, 24, 32),
-            children: children,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: ListView(
+                  key: pageKey,
+                  padding: const EdgeInsets.fromLTRB(24, 12, 24, 32),
+                  children: children,
+                ),
+              ),
+              if (footer case final action?)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 4, 24, 12),
+                  child: action,
+                ),
+            ],
           ),
         ),
       ),
@@ -71,7 +85,7 @@ class HelpLink extends StatelessWidget {
         trailing: const Icon(Icons.chevron_right),
         onTap: onTap,
       ),
-      const Divider(height: 1),
+      const Divider(height: 1, color: FieldColors.line),
     ],
   );
 }

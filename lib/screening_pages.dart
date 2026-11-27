@@ -6,6 +6,7 @@ import 'draft_store.dart';
 import 'help_layout.dart';
 import 'practice_library.dart';
 import 'screeners.dart';
+import 'support.dart';
 
 class ScreeningList extends StatelessWidget {
   const ScreeningList({super.key, required this.store});
@@ -32,23 +33,6 @@ class ScreeningList extends StatelessWidget {
         'Ответы остаются на экране до выхода из опросника. Итоговый балл можно сохранить отдельно.',
       ),
       const SupportInfo(),
-    ],
-  );
-}
-
-class SupportInfo extends StatelessWidget {
-  const SupportInfo({super.key});
-  @override
-  Widget build(BuildContext context) => const ExpansionTile(
-    tilePadding: EdgeInsets.zero,
-    title: Text('Если помощь нужна сейчас'),
-    children: [
-      Padding(
-        padding: EdgeInsets.only(bottom: 12),
-        child: Text(
-          'Если вы в непосредственной опасности или боитесь, что можете навредить себе, обратитесь в местную экстренную службу или ближайшее приёмное отделение. Если возможно, попросите человека рядом побыть с вами и помочь обратиться за помощью.',
-        ),
-      ),
     ],
   );
 }
