@@ -80,11 +80,20 @@ jobs:
       - name: Publish on GitHub Releases
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSION_CODE: ${{ steps.version.outputs.code }}
           VERSION_NAME: ${{ steps.version.outputs.name }}
         run: |
           main_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
           if [[ "$main_sha" != "$GITHUB_SHA" ]]; then
             echo 'A newer commit is on main. Skipping this release.'
+            exit 0
+          fi
+
+          latest_tag=$(gh release list --exclude-drafts --exclude-pre-releases --limit 10 \
+            --json isLatest,tagName --jq 'map(select(.isLatest))[0].tagName // ""')
+          if [[ "$latest_tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+\.([0-9]+)$ ]] &&
+            (( BASH_REMATCH[1] >= VERSION_CODE )); then
+            echo 'This build is already published or superseded.'
             exit 0
           fi
 

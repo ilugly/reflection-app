@@ -4,9 +4,9 @@
 
 GitHub Actions после пуша в `main` проверяет проект, присваивает APK возрастающий номер сборки и публикует его в приватных Releases. Один релизный ключ позволяет обновлять приложение поверх уже установленного выпуска. Ключ хранится в секретах Actions, локальная копия находится в `~/.android/reflection-app-release/`.
 
-На Android первый выпуск устанавливается через Obtainium. Инструкция по настройке токена и фоновых обновлений находится в [README](README.md#установка-и-обновления-на-android). Проверки iOS в эту задачу не входят.
-
-`flutter pub get --enforce-lockfile`, `flutter analyze --no-pub`, `flutter test --no-pub` (23 теста) и `actionlint` прошли. На GitHub `sdkmanager` вызывается по пути из `ANDROID_HOME`, так как Ubuntu-образ не добавляет его в `PATH`. Следующая проверка — скачать APK из GitHub Releases и установить его поверх предыдущей сборки с тем же ключом на эмуляторе Android.
+- `flutter pub get --enforce-lockfile`, `flutter analyze --no-pub`, `flutter test --no-pub` (23 теста) и `actionlint` прошли. GitHub Actions собрал и опубликовал [первый подписанный APK](https://github.com/ilugly/reflection-app/releases/tag/v0.2.0.1002).
+- Android, эмулятор Pixel 6, API 36. `adb install -r` обновил приложение со сборки 2 до 1000 с одним релизным ключом, сохранённый черновик открылся после холодного запуска. Проверки iOS в эту задачу не входят.
+- Следующий шаг на смартфоне — установить выпуск через Obtainium и включить фоновые обновления по [инструкции](README.md#установка-и-обновления-на-android).
 
 ## Текущий этап · 26 ноября 2026
 
