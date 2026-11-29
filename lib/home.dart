@@ -12,6 +12,9 @@ import 'help_layout.dart';
 import 'history.dart';
 import 'point_field.dart';
 import 'practice_library.dart';
+import 'practice_plan.dart';
+import 'practice_plan_pages.dart';
+import 'practice_plan_store.dart';
 import 'practices.dart';
 import 'screening_pages.dart';
 import 'situation.dart';
@@ -21,10 +24,16 @@ import 'theme.dart';
 enum _HomeTab { now, practices, screening, personal }
 
 class QuietFieldHome extends StatefulWidget {
-  const QuietFieldHome({super.key, required this.name, required this.store});
+  const QuietFieldHome({
+    super.key,
+    required this.name,
+    required this.store,
+    required this.planStore,
+  });
 
   final String name;
   final DraftStore store;
+  final PracticePlanStore planStore;
 
   @override
   State<QuietFieldHome> createState() => _QuietFieldHomeState();
@@ -36,11 +45,133 @@ class _QuietFieldHomeState extends State<QuietFieldHome> {
   bool _loading = true;
   bool _readFailed = false;
   bool _routeOpen = false;
+  PracticeProgram? _program;
+  bool _planReadFailed = false;
+  bool _marking = false;
+  late final AppLifecycleListener _lifecycle;
 
   @override
   void initState() {
     super.initState();
     unawaited(_read());
+    unawaited(_readProgram());
+    _lifecycle = AppLifecycleListener(
+      onResume: () {
+        if (!_routeOpen && !_marking) unawaited(_readProgram());
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  Future<void> _readProgram() async {
+    try {
+      final program = await widget.planStore.read();
+      if (mounted) {
+        setState(() {
+          _program = program;
+          _planReadFailed = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => _planReadFailed = true);
+    }
+  }
+
+  Future<void> _updateProgram(
+    PracticeProgram Function(PracticeProgram) change,
+  ) async {
+    final program = await widget.planStore.update(change);
+    if (mounted) setState(() => _program = program);
+  }
+
+  void _setupPlan() {
+    final active = _program?.active;
+    unawaited(
+      _open(
+        PracticePlanSetup(
+          onSkip: active == null
+              ? () => _updateProgram((program) => program.dismiss())
+              : null,
+          onSave: (topic, goal, step, shortStep, schedule, tried) {
+            final today = DateTime.now();
+            return _updateProgram((program) {
+              final current = program.active;
+              final sameStep =
+                  current != null &&
+                  current.topic == topic &&
+                  current.goal == goal &&
+                  current.step == step;
+              final plan = sameStep
+                  ? current.reschedule(schedule, today)
+                  : PracticePlan(
+                      id: (current?.id ?? 0) + 1,
+                      topic: topic,
+                      goal: goal,
+                      step: step,
+                      shortStep: shortStep,
+                      startsOn: planDate(today),
+                      schedule: schedule,
+                    );
+              final updated = program.withPlan(plan);
+              return tried
+                  ? updated.complete(plan.id, today, firstTry: true)
+                  : updated;
+            });
+          },
+        ),
+      ),
+    );
+  }
+
+  void _editSchedule(PracticePlan plan) {
+    unawaited(
+      _open(
+        PracticeSchedulePage(
+          initial: plan.schedule,
+          onSave: (schedule) => _updateProgram((program) {
+            final current = program.active;
+            if (current == null || current.id != plan.id) return program;
+            return program.withPlan(
+              current.reschedule(schedule, DateTime.now()),
+            );
+          }),
+        ),
+      ),
+    );
+  }
+
+  String _scheduleSummary(PracticeSchedule schedule) {
+    final weekdays = schedule.weekdays.toList()..sort();
+    final names = DateFormat.E('ru').dateSymbols.SHORTWEEKDAYS;
+    return [
+      schedule.rhythm.label,
+      if (weekdays.isNotEmpty)
+        weekdays.map((day) => names[day % DateTime.daysPerWeek]).join(', '),
+      if (schedule.moment.isNotEmpty) schedule.moment,
+    ].join(' · ');
+  }
+
+  Future<void> _markToday(PracticePlan plan, DateTime today) async {
+    if (_marking) return;
+    setState(() => _marking = true);
+    try {
+      await _updateProgram((program) => program.complete(plan.id, today));
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Не удалось сохранить отметку. Попробуйте ещё раз.'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _marking = false);
+    }
   }
 
   Future<void> _read() async {
@@ -118,6 +249,10 @@ class _QuietFieldHomeState extends State<QuietFieldHome> {
 
   Widget _now() => LayoutBuilder(
     builder: (context, bounds) {
+      final today = DateTime.now();
+      final plan = _planReadFailed ? null : _program?.active;
+      final completed = plan != null && _program!.completed(plan, today);
+      final showToday = plan != null && (completed || plan.includes(today));
       const padding = EdgeInsets.fromLTRB(24, 20, 24, 8);
       final textScale = (MediaQuery.textScalerOf(context).scale(16) / 16).clamp(
         1.0,
@@ -146,27 +281,31 @@ class _QuietFieldHomeState extends State<QuietFieldHome> {
                 children: [
                   _NowHeader(name: widget.name),
                   const SizedBox(height: 12),
-                  ExcludeSemantics(
-                    child: RepaintBoundary(
-                      child: SizedBox(
-                        height: fieldHeight,
-                        child: const CustomPaint(painter: PointField()),
+                  if (showToday)
+                    _todayCard(plan, today, completed)
+                  else ...[
+                    ExcludeSemantics(
+                      child: RepaintBoundary(
+                        child: SizedBox(
+                          height: fieldHeight,
+                          child: const CustomPaint(painter: PointField()),
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 12),
-                  Semantics(
-                    header: true,
-                    child: Text(
-                      HomeCopy.question,
-                      style: FieldType.heading.copyWith(
-                        fontSize: questionSize,
-                        height: 1.02,
-                        letterSpacing: -1.5,
+                    const SizedBox(height: 12),
+                    Semantics(
+                      header: true,
+                      child: Text(
+                        HomeCopy.question,
+                        style: FieldType.heading.copyWith(
+                          fontSize: questionSize,
+                          height: 1.02,
+                          letterSpacing: -1.5,
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 24),
+                  ],
+                  const SizedBox(height: 16),
                 ],
               ),
               Column(
@@ -199,12 +338,18 @@ class _QuietFieldHomeState extends State<QuietFieldHome> {
                     ),
                   ),
                   const SizedBox(height: 4),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: TextButton(
-                      onPressed: () => _open(const SupportPage()),
-                      child: const Text('Нужна помощь'),
-                    ),
+                  Wrap(
+                    children: [
+                      TextButton(
+                        onPressed: () => _open(const SupportPage()),
+                        child: const Text('Нужна помощь'),
+                      ),
+                      if (!_planReadFailed && _program?.dismissed == false)
+                        TextButton(
+                          onPressed: _setupPlan,
+                          child: const Text('Настроить личный план'),
+                        ),
+                    ],
                   ),
                 ],
               ),
@@ -214,6 +359,57 @@ class _QuietFieldHomeState extends State<QuietFieldHome> {
       );
     },
   );
+
+  Widget _todayCard(PracticePlan plan, DateTime today, bool completed) {
+    final moment = plan.scheduleOn(today)?.moment ?? '';
+    return Card(
+      margin: EdgeInsets.zero,
+      color: FieldColors.surface,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Semantics(
+              header: true,
+              child: Text('Сегодня', style: FieldType.heading),
+            ),
+            if (moment.isNotEmpty) Text(moment),
+            Text(plan.step),
+            if (completed)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 12),
+                child: Text('Шаг выполнен'),
+              )
+            else
+              Wrap(
+                spacing: 8,
+                children: [
+                  FilledButton(
+                    onPressed: _marking
+                        ? null
+                        : () => _open(
+                            PracticePlanAttempt(
+                              step: plan.step,
+                              shortStep: plan.shortStep,
+                              onComplete: () => _updateProgram(
+                                (program) => program.complete(plan.id, today),
+                              ),
+                            ),
+                          ),
+                    child: const Text('Начать'),
+                  ),
+                  TextButton(
+                    onPressed: _marking ? null : () => _markToday(plan, today),
+                    child: const Text('Уже сделал'),
+                  ),
+                ],
+              ),
+          ],
+        ),
+      ),
+    );
+  }
 
   List<Widget> _practices() => [
     const HelpHeading('Практики КПТ'),
@@ -258,6 +454,39 @@ class _QuietFieldHomeState extends State<QuietFieldHome> {
       () => _open(EntryHistory(store: widget.store)),
       showDivider: false,
     ),
+    const SizedBox(height: 20),
+    const HelpHeading('Личный план'),
+    if (_planReadFailed) ...[
+      const Text('Не удалось открыть личный план.'),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton(
+          onPressed: _readProgram,
+          child: const Text('Повторить'),
+        ),
+      ),
+    ] else if (_program case final program?) ...[
+      if (program.active case final plan?) ...[
+        Text(plan.topic.label),
+        Text(plan.goal, style: Theme.of(context).textTheme.titleLarge),
+        const SizedBox(height: 8),
+        Text(plan.step),
+        if (program.completed(plan, DateTime.now()))
+          const Text('Сегодня шаг выполнен'),
+        HelpLink(
+          'Изменить расписание',
+          _scheduleSummary(plan.schedule),
+          () => _editSchedule(plan),
+        ),
+        HelpLink(
+          'Изменить тему или цель',
+          null,
+          _setupPlan,
+          showDivider: false,
+        ),
+      ] else
+        HelpLink('Настроить личный план', null, _setupPlan, showDivider: false),
+    ],
   ];
 }
 

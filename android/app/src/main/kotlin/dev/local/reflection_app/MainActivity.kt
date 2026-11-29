@@ -8,10 +8,14 @@ import io.flutter.plugin.common.StandardMethodCodec
 class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        val repository = DraftFile(noBackupFilesDir)
+        registerStorage(flutterEngine, "draft", DraftFile(noBackupFilesDir))
+        registerStorage(flutterEngine, "practice_plan", DraftFile(noBackupFilesDir, "program"))
+    }
+
+    private fun registerStorage(flutterEngine: FlutterEngine, channel: String, repository: DraftFile) {
         val messenger = flutterEngine.dartExecutor.binaryMessenger
         MethodChannel(
-            messenger, "dev.local.reflection_app/draft",
+            messenger, "dev.local.reflection_app/$channel",
             StandardMethodCodec.INSTANCE, messenger.makeBackgroundTaskQueue()
         ).setMethodCallHandler { call, result ->
             try {
@@ -28,7 +32,7 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             } catch (_: Exception) {
-                result.error("draft_io", "Не удалось выполнить операцию с черновиком.", null)
+                result.error("local_storage_io", "Не удалось выполнить операцию с хранилищем.", null)
             }
         }
     }

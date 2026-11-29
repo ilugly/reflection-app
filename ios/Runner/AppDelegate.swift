@@ -6,8 +6,13 @@ import UIKit
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     let messenger = engineBridge.applicationRegistrar.messenger()
+    registerStorage("draft", file: DraftFile(name: "draft.v1"), messenger: messenger)
+    registerStorage("practice_plan", file: DraftFile(name: "program.v1"), messenger: messenger)
+  }
+
+  private func registerStorage(_ name: String, file: DraftFile, messenger: FlutterBinaryMessenger) {
     let channel = FlutterMethodChannel(
-      name: "dev.local.reflection_app/draft",
+      name: "dev.local.reflection_app/\(name)",
       binaryMessenger: messenger,
       codec: FlutterStandardMethodCodec.sharedInstance(),
       taskQueue: messenger.makeBackgroundTaskQueue?()
@@ -16,30 +21,32 @@ import UIKit
       do {
         switch call.method {
         case "read":
-          result(try DraftFile.read())
+          result(try file.read())
         case "write":
           guard let value = call.arguments as? String else {
             throw CocoaError(.fileWriteUnknown)
           }
-          try DraftFile.write(value)
+          try file.write(value)
           result(nil)
         case "clear":
-          try DraftFile.clear()
+          try file.clear()
           result(nil)
         default:
           result(FlutterMethodNotImplemented)
         }
       } catch {
-        result(FlutterError(code: "draft_io",
-                            message: "Не удалось выполнить операцию с черновиком.",
+        result(FlutterError(code: "local_storage_io",
+                            message: "Не удалось выполнить операцию с хранилищем.",
                             details: nil))
       }
     }
   }
 }
 
-private enum DraftFile {
-  private static func location() throws -> URL {
+private struct DraftFile {
+  let name: String
+
+  private func location() throws -> URL {
     let manager = FileManager.default
     let support = try manager.url(for: .applicationSupportDirectory, in: .userDomainMask,
                                   appropriateFor: nil, create: true)
@@ -49,10 +56,10 @@ private enum DraftFile {
     var attributes = URLResourceValues()
     attributes.isExcludedFromBackup = true
     try directory.setResourceValues(attributes)
-    return directory.appendingPathComponent("draft.v1")
+    return directory.appendingPathComponent(name)
   }
 
-  static func read() throws -> String? {
+  func read() throws -> String? {
     let file = try location()
     do {
       return try String(contentsOf: file, encoding: .utf8)
@@ -61,7 +68,7 @@ private enum DraftFile {
     }
   }
 
-  static func write(_ value: String) throws {
+  func write(_ value: String) throws {
     let file = try location()
     try Data(value.utf8).write(to: file, options: [.atomic, .completeFileProtection])
     let handle = try FileHandle(forWritingTo: file)
@@ -69,7 +76,7 @@ private enum DraftFile {
     try handle.synchronize()
   }
 
-  static func clear() throws {
+  func clear() throws {
     let file = try location()
     do {
       try FileManager.default.removeItem(at: file)

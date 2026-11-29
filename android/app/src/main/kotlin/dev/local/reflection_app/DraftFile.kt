@@ -12,10 +12,10 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-internal class DraftFile(private val directory: File) {
-    private val target = File(directory, "draft.v1")
-    private val pending = File(directory, "draft.tmp")
-    private val alias = "draft.aes.v1"
+internal class DraftFile(private val directory: File, name: String = "draft") {
+    private val target = File(directory, "$name.v1")
+    private val pending = File(directory, "$name.tmp")
+    private val alias = "$name.aes.v1"
     private val transformation = "AES/GCM/NoPadding"
 
     fun read(): String? {
