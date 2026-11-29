@@ -1,5 +1,6 @@
 import Flutter
 import UIKit
+import UserNotifications
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
@@ -8,6 +9,51 @@ import UIKit
     let messenger = engineBridge.applicationRegistrar.messenger()
     registerStorage("draft", file: DraftFile(name: "draft.v1"), messenger: messenger)
     registerStorage("practice_plan", file: DraftFile(name: "program.v1"), messenger: messenger)
+    registerReminders(messenger)
+  }
+
+  private func registerReminders(_ messenger: FlutterBinaryMessenger) {
+    let channel = FlutterMethodChannel(
+      name: "dev.local.reflection_app/practice_reminders", binaryMessenger: messenger)
+    let center = UNUserNotificationCenter.current()
+    let identifier = "practice_reminder"
+    channel.setMethodCallHandler { call, result in
+      switch call.method {
+      case "permission":
+        center.requestAuthorization(options: [.alert, .sound]) { allowed, _ in
+          result(allowed)
+        }
+      case "sync":
+        guard let data = call.arguments as? [String: Any] else {
+          center.removePendingNotificationRequests(withIdentifiers: [identifier])
+          center.removeDeliveredNotifications(withIdentifiers: [identifier])
+          result(nil)
+          return
+        }
+        let date = (data["date"] as? String)?.split(separator: "-").compactMap { Int($0) }
+        guard let date = date, date.count == 3, let minutes = data["minutes"] as? Int else {
+          result(FlutterError(code: "reminder_io", message: "Некорректная дата напоминания.", details: nil))
+          return
+        }
+        let components = DateComponents(calendar: Calendar(identifier: .gregorian),
+                                        year: date[0], month: date[1], day: date[2],
+                                        hour: minutes / 60, minute: minutes % 60)
+        let content = UNMutableNotificationContent()
+        content.body = "У вас есть напоминание."
+        content.sound = .default
+        let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: false)
+        let request = UNNotificationRequest(identifier: identifier, content: content, trigger: trigger)
+        center.add(request) { error in
+          if error != nil {
+            result(FlutterError(code: "reminder_io", message: "Не удалось обновить напоминание.", details: nil))
+          } else {
+            result(nil)
+          }
+        }
+      default:
+        result(FlutterMethodNotImplemented)
+      }
+    }
   }
 
   private func registerStorage(_ name: String, file: DraftFile, messenger: FlutterBinaryMessenger) {

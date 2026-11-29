@@ -11,10 +11,12 @@ import 'entry_page.dart';
 import 'help_layout.dart';
 import 'history.dart';
 import 'point_field.dart';
+import 'practice_calendar_page.dart';
 import 'practice_library.dart';
 import 'practice_plan.dart';
 import 'practice_plan_pages.dart';
 import 'practice_plan_store.dart';
+import 'practice_reminders.dart';
 import 'practices.dart';
 import 'screening_pages.dart';
 import 'situation.dart';
@@ -46,8 +48,11 @@ class _QuietFieldHomeState extends State<QuietFieldHome> {
   bool _readFailed = false;
   bool _routeOpen = false;
   PracticeProgram? _program;
+  static const _reminders = PracticeReminders();
   bool _planReadFailed = false;
   bool _marking = false;
+  final _calendarDate = ValueNotifier(planDate(DateTime.now()));
+  Timer? _midnight;
   late final AppLifecycleListener _lifecycle;
 
   @override
@@ -57,6 +62,7 @@ class _QuietFieldHomeState extends State<QuietFieldHome> {
     unawaited(_readProgram());
     _lifecycle = AppLifecycleListener(
       onResume: () {
+        _watchMidnight();
         if (!_routeOpen && !_marking) unawaited(_readProgram());
       },
     );
@@ -65,7 +71,22 @@ class _QuietFieldHomeState extends State<QuietFieldHome> {
   @override
   void dispose() {
     _lifecycle.dispose();
+    _midnight?.cancel();
+    _calendarDate.dispose();
     super.dispose();
+  }
+
+  void _watchMidnight() {
+    _midnight?.cancel();
+    if (_program?.active == null) return;
+    final now = DateTime.now();
+    final date = planDate(now);
+    if (_calendarDate.value != date) {
+      _calendarDate.value = date;
+      setState(() {});
+    }
+    final nextDay = DateTime(now.year, now.month, now.day + 1);
+    _midnight = Timer(nextDay.difference(now), _watchMidnight);
   }
 
   Future<void> _readProgram() async {
@@ -76,17 +97,58 @@ class _QuietFieldHomeState extends State<QuietFieldHome> {
           _program = program;
           _planReadFailed = false;
         });
+        _watchMidnight();
       }
+      await _syncReminder(program);
     } catch (_) {
       if (mounted) setState(() => _planReadFailed = true);
     }
   }
 
-  Future<void> _updateProgram(
+  Future<PracticeProgram> _updateProgram(
     PracticeProgram Function(PracticeProgram) change,
   ) async {
     final program = await widget.planStore.update(change);
-    if (mounted) setState(() => _program = program);
+    if (mounted) {
+      setState(() => _program = program);
+      _watchMidnight();
+    }
+    await _syncReminder(program);
+    return program;
+  }
+
+  Future<void> _syncReminder(PracticeProgram program) async {
+    try {
+      await _reminders.sync(program.calendar.reminder, DateTime.now());
+    } on MissingPluginException {
+      // Native reminders are available on Android and iOS.
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Не удалось обновить напоминание. Откройте календарь и попробуйте ещё раз.',
+            ),
+          ),
+        );
+      }
+    }
+  }
+
+  void _openCalendar({DateTime? date}) {
+    final program = _program;
+    if (program?.active == null) return;
+    unawaited(
+      _open(
+        PracticeCalendarPage(
+          initial: program!,
+          onUpdate: _updateProgram,
+          reminders: _reminders,
+          calendarDate: _calendarDate,
+          initialDate: date,
+        ),
+      ),
+    );
   }
 
   void _setupPlan() {
@@ -252,7 +314,7 @@ class _QuietFieldHomeState extends State<QuietFieldHome> {
       final today = DateTime.now();
       final plan = _planReadFailed ? null : _program?.active;
       final completed = plan != null && _program!.completed(plan, today);
-      final showToday = plan != null && (completed || plan.includes(today));
+      final showToday = plan != null && _program!.canStartOn(today);
       const padding = EdgeInsets.fromLTRB(24, 20, 24, 8);
       final textScale = (MediaQuery.textScalerOf(context).scale(16) / 16).clamp(
         1.0,
@@ -403,6 +465,13 @@ class _QuietFieldHomeState extends State<QuietFieldHome> {
                     onPressed: _marking ? null : () => _markToday(plan, today),
                     child: const Text('Уже сделал'),
                   ),
+                  if (_program!.day(today, today).planned)
+                    TextButton(
+                      onPressed: _marking
+                          ? null
+                          : () => _openCalendar(date: today),
+                      child: const Text('Перенести'),
+                    ),
                 ],
               ),
           ],
@@ -473,6 +542,13 @@ class _QuietFieldHomeState extends State<QuietFieldHome> {
         Text(plan.step),
         if (program.completed(plan, DateTime.now()))
           const Text('Сегодня шаг выполнен'),
+        HelpLink(
+          'Календарь практики',
+          program.calendar.isPaused
+              ? 'План на паузе'
+              : 'Отметки, перенос и напоминание',
+          _openCalendar,
+        ),
         HelpLink(
           'Изменить расписание',
           _scheduleSummary(plan.schedule),

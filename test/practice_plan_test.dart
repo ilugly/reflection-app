@@ -10,6 +10,9 @@ import 'package:reflection_app/practice_plan_store.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   const planChannel = MethodChannel('dev.local.reflection_app/practice_plan');
+  const reminderChannel = MethodChannel(
+    'dev.local.reflection_app/practice_reminders',
+  );
   const diaryChannel = MethodChannel('dev.local.reflection_app/draft');
   final messenger =
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
@@ -38,6 +41,7 @@ void main() {
           throw MissingPluginException(call.method);
       }
     });
+    messenger.setMockMethodCallHandler(reminderChannel, (_) async => null);
     messenger.setMockMethodCallHandler(diaryChannel, (call) async {
       expect(call.method, 'read');
       return jsonEncode({
@@ -55,6 +59,7 @@ void main() {
   tearDown(() {
     messenger.setMockMethodCallHandler(planChannel, null);
     messenger.setMockMethodCallHandler(diaryChannel, null);
+    messenger.setMockMethodCallHandler(reminderChannel, null);
   });
 
   Future<void> tap(WidgetTester tester, String label) async {
@@ -130,6 +135,7 @@ void main() {
     final data = await store.read();
     expect(data.active?.topic, PlanTopic.worry);
     expect(data.completions.keys, [1]);
+    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('Выбранные дни доступны на ширине 320 и тексте 200%', (
@@ -157,6 +163,7 @@ void main() {
     final data = await store.read();
     expect(data.active?.schedule.weekdays, {DateTime.monday});
     expect(data.completions.values.single, {planDate(DateTime.now())});
+    await tester.pumpWidget(const SizedBox());
   });
 
   final today = DateTime(2026, 11, 30);
