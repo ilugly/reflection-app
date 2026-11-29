@@ -9,12 +9,13 @@ import 'screeners.dart';
 import 'support.dart';
 
 class ScreeningList extends StatelessWidget {
-  const ScreeningList({super.key, required this.store});
+  const ScreeningList({super.key, required this.store, required this.onOpen});
   final DraftStore store;
+  final ValueChanged<Widget> onOpen;
 
   @override
-  Widget build(BuildContext context) => HelpPage(
-    title: 'Проверить самочувствие',
+  Widget build(BuildContext context) => ListView(
+    padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
     children: [
       const HelpHeading('Как прошли последние две недели?'),
       const Text(
@@ -25,8 +26,7 @@ class ScreeningList extends StatelessWidget {
         HelpLink(
           scale.title,
           '${scale.id} · 2 вопроса',
-          () =>
-              openHelpPage(context, ScreeningForm(store: store, scale: scale)),
+          () => onOpen(ScreeningForm(store: store, scale: scale)),
         ),
       const SizedBox(height: 16),
       const Text(

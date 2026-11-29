@@ -65,8 +65,7 @@ void main() {
       (tester) async {
         final store = MemoryDraftStore();
         await startApp(tester, store);
-        await tapLabel(tester, 'Практики');
-        await tapLabel(tester, 'Проверить самочувствие');
+        await tapLabel(tester, 'Тесты');
         await tapLabel(tester, scale.title);
         expect(
           tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
@@ -91,6 +90,17 @@ void main() {
           ),
           findsOneWidget,
         );
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(find.text('Как прошли последние две недели?'), findsOneWidget);
+        expect(
+          tester
+              .widget<NavigationBar>(find.byType(NavigationBar))
+              .selectedIndex,
+          2,
+        );
       },
     );
   }
@@ -100,8 +110,7 @@ void main() {
     (tester) async {
       final store = MemoryDraftStore();
       await startApp(tester, store);
-      await tapLabel(tester, 'Практики');
-      await tapLabel(tester, 'Проверить самочувствие');
+      await tapLabel(tester, 'Тесты');
       await tapLabel(tester, 'Тревога');
       await tapLabel(tester, 'Ни разу');
       await tapLabel(tester, 'Далее');
@@ -233,8 +242,7 @@ void main() {
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       final handle = tester.ensureSemantics();
       await startApp(tester, MemoryDraftStore());
-      await tapLabel(tester, 'Практики');
-      await tapLabel(tester, 'Проверить самочувствие');
+      await tapLabel(tester, 'Тесты');
       await tapLabel(tester, 'Тревога');
       await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
       await tapLabel(tester, 'Почти каждый день');

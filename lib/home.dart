@@ -18,7 +18,7 @@ import 'situation.dart';
 import 'support.dart';
 import 'theme.dart';
 
-enum _HomeTab { now, practices, personal }
+enum _HomeTab { now, practices, screening, personal }
 
 class QuietFieldHome extends StatefulWidget {
   const QuietFieldHome({super.key, required this.name, required this.store});
@@ -85,44 +85,9 @@ class _QuietFieldHomeState extends State<QuietFieldHome> {
           systemNavigationBarColor: FieldColors.background,
         ),
         child: Scaffold(
-          bottomNavigationBar: DecoratedBox(
-            decoration: const BoxDecoration(
-              border: Border(top: BorderSide(color: FieldColors.line)),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.only(top: 1),
-              child: NavigationBar(
-                height: 64,
-                backgroundColor: FieldColors.background,
-                indicatorColor: Colors.transparent,
-                selectedIndex: _tab.index,
-                onDestinationSelected: (index) =>
-                    _select(_HomeTab.values[index]),
-                destinations: const [
-                  NavigationDestination(
-                    icon: Icon(Icons.today_outlined),
-                    selectedIcon: Icon(Icons.today, color: FieldColors.accent),
-                    label: 'Сейчас',
-                  ),
-                  NavigationDestination(
-                    icon: Icon(Icons.grid_view_outlined),
-                    selectedIcon: Icon(
-                      Icons.grid_view,
-                      color: FieldColors.accent,
-                    ),
-                    label: 'Практики',
-                  ),
-                  NavigationDestination(
-                    icon: Icon(Icons.bookmark_border),
-                    selectedIcon: Icon(
-                      Icons.bookmark,
-                      color: FieldColors.accent,
-                    ),
-                    label: 'Моё',
-                  ),
-                ],
-              ),
-            ),
+          bottomNavigationBar: _HomeNavigation(
+            selected: _tab,
+            onSelected: _select,
           ),
           body: SafeArea(
             child: Center(
@@ -130,6 +95,11 @@ class _QuietFieldHomeState extends State<QuietFieldHome> {
                 constraints: const BoxConstraints(maxWidth: 600),
                 child: switch (_tab) {
                   _HomeTab.now => _now(),
+                  _HomeTab.screening => ScreeningList(
+                    key: const PageStorageKey(_HomeTab.screening),
+                    store: widget.store,
+                    onOpen: _open,
+                  ),
                   _HomeTab.practices || _HomeTab.personal => ListView(
                     key: PageStorageKey(_tab),
                     padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
@@ -255,13 +225,6 @@ class _QuietFieldHomeState extends State<QuietFieldHome> {
             .method,
         () => _open(PracticeLibrary(store: widget.store, concern: concern)),
       ),
-    const SizedBox(height: 16),
-    HelpLink(
-      'Проверить самочувствие',
-      'Короткие опросники о тревоге и настроении.',
-      () => _open(ScreeningList(store: widget.store)),
-      showDivider: false,
-    ),
   ];
 
   List<Widget> _personal() => [
@@ -296,6 +259,90 @@ class _QuietFieldHomeState extends State<QuietFieldHome> {
       showDivider: false,
     ),
   ];
+}
+
+class _HomeNavigation extends StatelessWidget {
+  const _HomeNavigation({required this.selected, required this.onSelected});
+
+  final _HomeTab selected;
+  final ValueChanged<_HomeTab> onSelected;
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+    top: false,
+    minimum: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+    child: Align(
+      heightFactor: 1,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 420),
+        child: Material(
+          color: FieldColors.surface,
+          shape: const StadiumBorder(side: BorderSide(color: FieldColors.line)),
+          clipBehavior: Clip.antiAlias,
+          child: NavigationBar(
+            height: 56,
+            elevation: 0,
+            backgroundColor: Colors.transparent,
+            indicatorColor: FieldColors.accentSurface,
+            labelPadding: EdgeInsets.zero,
+            animationDuration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : const Duration(milliseconds: 200),
+            labelTextStyle: WidgetStateProperty.resolveWith(
+              (states) => TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: states.contains(WidgetState.selected)
+                    ? FieldColors.accent
+                    : FieldColors.muted,
+              ),
+            ),
+            selectedIndex: selected.index,
+            onDestinationSelected: (index) =>
+                onSelected(_HomeTab.values[index]),
+            destinations: const [
+              NavigationDestination(
+                icon: Icon(Icons.today_outlined, size: 22),
+                selectedIcon: Icon(
+                  Icons.today,
+                  size: 22,
+                  color: FieldColors.accent,
+                ),
+                label: 'Сейчас',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.grid_view_outlined, size: 22),
+                selectedIcon: Icon(
+                  Icons.grid_view,
+                  size: 22,
+                  color: FieldColors.accent,
+                ),
+                label: 'Практики',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.assignment_outlined, size: 22),
+                selectedIcon: Icon(
+                  Icons.assignment,
+                  size: 22,
+                  color: FieldColors.accent,
+                ),
+                label: 'Тесты',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.bookmark_border, size: 22),
+                selectedIcon: Icon(
+                  Icons.bookmark,
+                  size: 22,
+                  color: FieldColors.accent,
+                ),
+                label: 'Моё',
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 class _NowHeader extends StatelessWidget {

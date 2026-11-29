@@ -42,6 +42,7 @@ void main() {
           'Нужна помощь',
           'Сейчас',
           'Практики',
+          'Тесты',
           'Моё',
         ]) {
           expect(find.text(label).hitTestable(), findsOneWidget);
@@ -140,7 +141,7 @@ void main() {
     final store = MemoryDraftStore();
     await tester.pumpWidget(FieldApp(name: 'Поле зрения', store: store));
     await tester.pumpAndSettle();
-    for (final tab in ['Сейчас', 'Практики', 'Моё']) {
+    for (final tab in ['Сейчас', 'Практики', 'Тесты', 'Моё']) {
       expect(find.text(tab).hitTestable(), findsOneWidget);
     }
     final decision = find.text('Откладываю решение');
