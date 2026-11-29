@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'copy.dart';
@@ -84,39 +85,59 @@ class _QuietFieldHomeState extends State<QuietFieldHome> {
           systemNavigationBarColor: FieldColors.background,
         ),
         child: Scaffold(
-          bottomNavigationBar: NavigationBar(
-            backgroundColor: FieldColors.background,
-            indicatorColor: FieldColors.button,
-            selectedIndex: _tab.index,
-            onDestinationSelected: (index) => _select(_HomeTab.values[index]),
-            destinations: const [
-              NavigationDestination(
-                icon: Icon(Icons.today_outlined),
-                label: 'Сейчас',
+          bottomNavigationBar: DecoratedBox(
+            decoration: const BoxDecoration(
+              border: Border(top: BorderSide(color: FieldColors.line)),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.only(top: 1),
+              child: NavigationBar(
+                height: 64,
+                backgroundColor: FieldColors.background,
+                indicatorColor: Colors.transparent,
+                selectedIndex: _tab.index,
+                onDestinationSelected: (index) =>
+                    _select(_HomeTab.values[index]),
+                destinations: const [
+                  NavigationDestination(
+                    icon: Icon(Icons.today_outlined),
+                    selectedIcon: Icon(Icons.today, color: FieldColors.accent),
+                    label: 'Сейчас',
+                  ),
+                  NavigationDestination(
+                    icon: Icon(Icons.grid_view_outlined),
+                    selectedIcon: Icon(
+                      Icons.grid_view,
+                      color: FieldColors.accent,
+                    ),
+                    label: 'Практики',
+                  ),
+                  NavigationDestination(
+                    icon: Icon(Icons.bookmark_border),
+                    selectedIcon: Icon(
+                      Icons.bookmark,
+                      color: FieldColors.accent,
+                    ),
+                    label: 'Моё',
+                  ),
+                ],
               ),
-              NavigationDestination(
-                icon: Icon(Icons.grid_view_outlined),
-                label: 'Практики',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.bookmark_border),
-                label: 'Моё',
-              ),
-            ],
+            ),
           ),
           body: SafeArea(
             child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 600),
-                child: ListView(
-                  key: PageStorageKey(_tab),
-                  padding: const EdgeInsets.fromLTRB(24, 18, 24, 16),
-                  children: switch (_tab) {
-                    _HomeTab.now => _now(),
-                    _HomeTab.practices => _practices(),
-                    _HomeTab.personal => _personal(),
-                  },
-                ),
+                child: switch (_tab) {
+                  _HomeTab.now => _now(),
+                  _HomeTab.practices || _HomeTab.personal => ListView(
+                    key: PageStorageKey(_tab),
+                    padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
+                    children: _tab == _HomeTab.practices
+                        ? _practices()
+                        : _personal(),
+                  ),
+                },
               ),
             ),
           ),
@@ -125,38 +146,107 @@ class _QuietFieldHomeState extends State<QuietFieldHome> {
     );
   }
 
-  List<Widget> _now() => [
-    Text(
-      widget.name,
-      style: const TextStyle(
-        color: FieldColors.muted,
-        fontWeight: FontWeight.w600,
-      ),
-    ),
-    const ExcludeSemantics(
-      child: RepaintBoundary(
-        child: SizedBox(height: 64, child: CustomPaint(painter: PointField())),
-      ),
-    ),
-    const HelpHeading(HomeCopy.question),
-    for (final situation in Situation.values)
-      HelpLink(
-        situation.title,
-        situation.description,
-        () => _open(SituationPage(store: widget.store, situation: situation)),
-      ),
-    const SizedBox(height: 8),
-    Align(
-      alignment: Alignment.centerLeft,
-      child: TextButton(
-        onPressed: () => _open(const SupportPage()),
-        child: const Text('Нужна помощь'),
-      ),
-    ),
-  ];
+  Widget _now() => LayoutBuilder(
+    builder: (context, bounds) {
+      const padding = EdgeInsets.fromLTRB(24, 20, 24, 8);
+      final textScale = (MediaQuery.textScalerOf(context).scale(16) / 16).clamp(
+        1.0,
+        2.0,
+      );
+      final fieldHeight =
+          (bounds.maxHeight - 452).clamp(80.0, 224.0) / textScale;
+      final displaySize = (bounds.maxWidth * .115).clamp(38.0, 52.0);
+      final questionSize = displaySize + (22 - displaySize) * (textScale - 1);
+      return SingleChildScrollView(
+        key: const PageStorageKey(_HomeTab.now),
+        padding: padding,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            minHeight: (bounds.maxHeight - padding.vertical).clamp(
+              0.0,
+              double.infinity,
+            ),
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _NowHeader(name: widget.name),
+                  const SizedBox(height: 12),
+                  ExcludeSemantics(
+                    child: RepaintBoundary(
+                      child: SizedBox(
+                        height: fieldHeight,
+                        child: const CustomPaint(painter: PointField()),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Semantics(
+                    header: true,
+                    child: Text(
+                      HomeCopy.question,
+                      style: FieldType.heading.copyWith(
+                        fontSize: questionSize,
+                        height: 1.02,
+                        letterSpacing: -1.5,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                ],
+              ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Material(
+                    color: FieldColors.accentSurface,
+                    clipBehavior: Clip.antiAlias,
+                    shape: const RoundedRectangleBorder(
+                      borderRadius: BorderRadius.all(Radius.circular(16)),
+                      side: BorderSide(color: FieldColors.accentLine),
+                    ),
+                    child: Column(
+                      children: [
+                        for (final situation in Situation.values)
+                          HelpLink(
+                            situation.title,
+                            null,
+                            () => _open(
+                              SituationPage(
+                                store: widget.store,
+                                situation: situation,
+                              ),
+                            ),
+                            inset: 16,
+                            accented: true,
+                            showDivider: situation != Situation.values.last,
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton(
+                      onPressed: () => _open(const SupportPage()),
+                      child: const Text('Нужна помощь'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      );
+    },
+  );
 
   List<Widget> _practices() => [
-    const HelpHeading('Выберите по ситуации'),
+    const HelpHeading('Практики КПТ'),
     for (final concern in Concern.values)
       HelpLink(
         concern.label,
@@ -165,10 +255,12 @@ class _QuietFieldHomeState extends State<QuietFieldHome> {
             .method,
         () => _open(PracticeLibrary(store: widget.store, concern: concern)),
       ),
+    const SizedBox(height: 16),
     HelpLink(
       'Проверить самочувствие',
       'Короткие опросники о тревоге и настроении.',
       () => _open(ScreeningList(store: widget.store)),
+      showDivider: false,
     ),
   ];
 
@@ -191,15 +283,56 @@ class _QuietFieldHomeState extends State<QuietFieldHome> {
         _draft!.activityId == null ? 'Незавершённая запись' : _draft!.situation,
         () => _open(entryPage(widget.store, _draft, 'В раздел «Моё»')),
       ),
-    HelpLink(
-      HomeCopy.write,
-      'Новая запись в дневнике',
-      () => _open(entryPage(widget.store, null, 'В раздел «Моё»')),
+    const SizedBox(height: 16),
+    FilledButton(
+      onPressed: () => _open(entryPage(widget.store, null, 'В раздел «Моё»')),
+      child: const Text(HomeCopy.write),
     ),
+    const SizedBox(height: 16),
     HelpLink(
       HomeCopy.entries,
       'Записи, практики и сохранённые баллы',
       () => _open(EntryHistory(store: widget.store)),
+      showDivider: false,
     ),
   ];
+}
+
+class _NowHeader extends StatelessWidget {
+  const _NowHeader({required this.name});
+
+  final String name;
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+    alignment: WrapAlignment.spaceBetween,
+    crossAxisAlignment: WrapCrossAlignment.center,
+    spacing: 16,
+    runSpacing: 4,
+    children: [
+      Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const DecoratedBox(
+            decoration: BoxDecoration(
+              color: FieldColors.accent,
+              shape: BoxShape.circle,
+            ),
+            child: SizedBox.square(dimension: 8),
+          ),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Text(
+              name,
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+            ),
+          ),
+        ],
+      ),
+      Text(
+        DateFormat.MMMMd('ru').format(DateTime.now()),
+        style: const TextStyle(fontSize: 14, color: FieldColors.muted),
+      ),
+    ],
+  );
 }

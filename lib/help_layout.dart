@@ -29,7 +29,7 @@ class HelpPage extends StatelessWidget {
               Expanded(
                 child: ListView(
                   key: pageKey,
-                  padding: const EdgeInsets.fromLTRB(24, 12, 24, 32),
+                  padding: const EdgeInsets.fromLTRB(24, 20, 24, 32),
                   children: children,
                 ),
               ),
@@ -53,39 +53,60 @@ class HelpHeading extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
     header: true,
     child: Padding(
-      padding: const EdgeInsets.only(top: 8, bottom: 12),
-      child: Text(
-        text,
-        style: const TextStyle(
-          fontSize: 28,
-          height: 1.12,
-          letterSpacing: -.6,
-          fontWeight: FontWeight.w500,
-        ),
-      ),
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Text(text, style: FieldType.heading),
     ),
   );
 }
 
 class HelpLink extends StatelessWidget {
-  const HelpLink(this.title, this.detail, this.onTap, {super.key});
+  const HelpLink(
+    this.title,
+    this.detail,
+    this.onTap, {
+    super.key,
+    this.inset = 0,
+    this.showDivider = true,
+    this.accented = false,
+  });
   final String title;
-  final String detail;
+  final String? detail;
   final VoidCallback onTap;
+  final double inset;
+  final bool showDivider;
+  final bool accented;
   @override
   Widget build(BuildContext context) => Column(
     children: [
       ListTile(
-        contentPadding: const EdgeInsets.symmetric(vertical: 5),
-        title: Text(title),
-        subtitle: Text(
-          detail,
-          style: const TextStyle(color: FieldColors.muted),
+        contentPadding: EdgeInsets.symmetric(horizontal: inset, vertical: 8),
+        title: Text(
+          title,
+          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w500),
         ),
-        trailing: const Icon(Icons.chevron_right),
+        subtitle: detail == null
+            ? null
+            : Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Text(
+                  detail!,
+                  style: const TextStyle(color: FieldColors.muted, height: 1.3),
+                ),
+              ),
+        trailing: Icon(
+          Icons.arrow_forward_rounded,
+          color: accented ? FieldColors.accent : FieldColors.muted,
+          size: 20,
+        ),
         onTap: onTap,
       ),
-      const Divider(height: 1, color: FieldColors.line),
+      if (showDivider)
+        Divider(
+          height: 1,
+          indent: inset,
+          endIndent: inset,
+          color: accented ? FieldColors.accentLine : FieldColors.line,
+        ),
     ],
   );
 }

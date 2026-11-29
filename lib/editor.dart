@@ -252,15 +252,7 @@ class _ThoughtEditorState extends State<ThoughtEditor> {
                     ),
                   Semantics(
                     header: true,
-                    child: Text(
-                      _step.question,
-                      style: const TextStyle(
-                        fontSize: 36,
-                        height: 1.12,
-                        letterSpacing: -1.2,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
+                    child: Text(_step.question, style: FieldType.heading),
                   ),
                   const SizedBox(height: 20),
                   if (_step.guidance case final guidance?) ...[
@@ -307,7 +299,6 @@ class _ThoughtEditorState extends State<ThoughtEditor> {
                           ? null
                           : 'Заметка по желанию',
                       hintText: _step.hint,
-                      border: const OutlineInputBorder(),
                       alignLabelWithHint: true,
                     ),
                   ),

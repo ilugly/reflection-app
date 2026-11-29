@@ -5,13 +5,13 @@ import 'help_layout.dart';
 import 'practice_library.dart';
 import 'practices.dart';
 import 'support.dart';
+import 'theme.dart';
 
 typedef _Step = ({String choice, String action, String example});
 
 enum Situation {
   decision(
     'Откладываю решение',
-    'Уточнить факт или сделать выбор.',
     'Решение',
     'Какой конкретный факт изменил бы выбор?',
     'Подумайте об одном бытовом решении с небольшими последствиями.',
@@ -41,7 +41,6 @@ enum Situation {
   ),
   conversation(
     'Откладываю разговор',
-    'Подобрать первую фразу.',
     'Разговор',
     'Чего хочется от разговора?',
     'Выберите обычную ситуацию, в которой вам безопасно говорить и можно остановиться.',
@@ -72,7 +71,6 @@ enum Situation {
 
   const Situation(
     this.title,
-    this.description,
     this.pageTitle,
     this.question,
     this.guidance,
@@ -81,7 +79,6 @@ enum Situation {
   );
 
   final String title;
-  final String description;
   final String pageTitle;
   final String question;
   final String guidance;
@@ -118,12 +115,20 @@ class SituationPage extends StatelessWidget {
     title: situation.pageTitle,
     children: [
       HelpHeading(situation.question),
-      Text(situation.guidance),
-      const SizedBox(height: 12),
+      Text(
+        situation.guidance,
+        style: const TextStyle(
+          color: FieldColors.muted,
+          fontSize: 16,
+          height: 1.45,
+        ),
+      ),
+      const SizedBox(height: 24),
       for (final step in situation._steps)
         Padding(
           padding: const EdgeInsets.only(bottom: 8),
           child: OutlinedButton(
+            style: OutlinedButton.styleFrom(alignment: Alignment.centerLeft),
             onPressed: () => _openStep(context, step),
             child: Text(step.choice),
           ),
@@ -167,9 +172,17 @@ class _SituationStepPageState extends State<_SituationStepPage> {
       ),
       children: [
         HelpHeading(widget.step.action),
-        Text(
-          widget.step.example,
-          style: const TextStyle(fontSize: 18, height: 1.4),
+        DecoratedBox(
+          decoration: const BoxDecoration(
+            border: Border(left: BorderSide(color: FieldColors.accent)),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.only(left: 16, top: 4, bottom: 4),
+            child: Text(
+              widget.step.example,
+              style: const TextStyle(fontSize: 18, height: 1.45),
+            ),
+          ),
         ),
         if (widget.situation == Situation.conversation) ...[
           const SizedBox(height: 12),
@@ -189,7 +202,6 @@ class _SituationStepPageState extends State<_SituationStepPage> {
               labelText: 'Ваш шаг',
               helperText: 'Текст исчезнет при выходе.',
               helperMaxLines: 2,
-              border: OutlineInputBorder(),
             ),
           )
         else
