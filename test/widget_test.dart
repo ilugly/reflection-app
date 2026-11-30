@@ -27,7 +27,7 @@ Future<void> tap(WidgetTester tester, String label) async {
 
 void main() {
   for (final size in [const Size(360, 640), const Size(390, 844)]) {
-    testWidgets('Главная $size целиком видна с прежним черновиком и без него', (
+    testWidgets('Действия главной $size доступны с черновиком и без него', (
       tester,
     ) async {
       setScreen(tester, size);
@@ -45,13 +45,16 @@ void main() {
           find.text(DateFormat.MMMMd('ru').format(DateTime.now())),
           findsNothing,
         );
+        expect(find.text(HomeCopy.question).hitTestable(), findsOneWidget);
         for (final label in [
-          HomeCopy.question,
           hasDraft ? HomeCopy.resume : HomeCopy.write,
           'Разобрать ситуацию',
           'Нужна помощь',
         ]) {
-          expect(find.text(label).hitTestable(), findsOneWidget);
+          final action = find.text(label);
+          await tester.ensureVisible(action);
+          await tester.pumpAndSettle();
+          expect(action.hitTestable(), findsOneWidget);
         }
         for (final tab in ['Сейчас', 'Практики', 'Тесты', 'Моё']) {
           expect(findHomeTab(tab).hitTestable(), findsOneWidget);

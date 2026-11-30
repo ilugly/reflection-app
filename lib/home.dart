@@ -8,11 +8,10 @@ import 'copy.dart';
 import 'draft.dart';
 import 'draft_store.dart';
 import 'entry_page.dart';
+import 'focus_pages.dart';
+import 'focus_topics.dart';
 import 'help_layout.dart';
 import 'history.dart';
-import 'focus_pages.dart';
-import 'focus_poster.dart';
-import 'focus_topics.dart';
 import 'practice_calendar_page.dart';
 import 'practice_library.dart';
 import 'practice_plan.dart';
@@ -345,28 +344,14 @@ class _QuietFieldHomeState extends State<QuietFieldHome> {
                       ),
                     ),
                   const SizedBox(height: 6),
-                  if (!showToday &&
-                      !_showSituations &&
-                      bounds.maxHeight >= 620 &&
-                      bounds.maxWidth >= 350 &&
-                      MediaQuery.textScalerOf(context).scale(16) <= 20) ...[
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      spacing: 8,
-                      children: [
-                        for (final topic in focusTopics.take(2))
-                          Expanded(
-                            child: FocusPoster(
-                              topic.title,
-                              topic.illustration,
-                              onTap: () => _open(
-                                FocusDetail(store: widget.store, topic: topic),
-                              ),
-                            ),
-                          ),
-                      ],
+                  if (!showToday && !_showSituations) ...[
+                    FocusTopicGrid(
+                      topics: focusTopics.take(4),
+                      maxArtHeight: bounds.maxHeight < 620 ? 64 : 128,
+                      onSelect: (topic) =>
+                          _open(FocusDetail(store: widget.store, topic: topic)),
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 8),
                   ],
                   if (!showToday) _focusChoices(),
                   const SizedBox(height: 16),
@@ -476,18 +461,47 @@ class _QuietFieldHomeState extends State<QuietFieldHome> {
     },
   );
 
-  Widget _focusChoices() => Wrap(
-    spacing: 8,
-    children: [
-      OutlinedButton(
+  Widget _focusChoices() => LayoutBuilder(
+    builder: (context, bounds) {
+      final more = OutlinedButton.icon(
         onPressed: () => _open(FocusCatalog(store: widget.store)),
-        child: const Text('Выбрать тему'),
-      ),
-      TextButton(
+        style: OutlinedButton.styleFrom(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+        ),
+        icon: const Icon(Icons.apps_rounded),
+        label: const Text('Ещё темы'),
+      );
+      final survey = FilledButton.icon(
         onPressed: () => _open(FocusSurvey(store: widget.store)),
-        child: const Text('Пройти опрос'),
-      ),
-    ],
+        style: FilledButton.styleFrom(
+          backgroundColor: FieldColors.accentSurface,
+          foregroundColor: FieldColors.accent,
+          minimumSize: const Size(0, 48),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+          shape: const RoundedRectangleBorder(
+            borderRadius: BorderRadius.all(Radius.circular(12)),
+          ),
+          side: const BorderSide(color: FieldColors.accentLine),
+        ),
+        icon: const Icon(Icons.alt_route_rounded),
+        label: const Text('Пройти опрос'),
+      );
+      final sideBySide =
+          bounds.maxWidth >= 18 * MediaQuery.textScalerOf(context).scale(16);
+      return sideBySide
+          ? Row(
+              spacing: 8,
+              children: [
+                Expanded(child: more),
+                Expanded(child: survey),
+              ],
+            )
+          : Column(
+              spacing: 8,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [more, survey],
+            );
+    },
   );
 
   Widget _todayCard(PracticePlan plan, DateTime today, bool completed) {

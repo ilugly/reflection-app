@@ -1,7 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:reflection_app/focus_poster.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:reflection_app/focus_poster.dart';
 import 'package:reflection_app/focus_topics.dart';
 import 'package:reflection_app/main.dart';
 import 'package:reflection_app/practices.dart';
@@ -25,40 +25,72 @@ void main() {
     }
   });
 
-  testWidgets(
-    'Десять иллюстраций доступны локально и учитывают уменьшение движения',
-    (tester) async {
-      final names = focusTopics
-          .map((topic) => topic.illustration)
-          .whereType<String>()
-          .toSet();
-      expect(names, hasLength(10));
-      final manifest = await AssetManifest.loadFromAssetBundle(rootBundle);
-      for (final name in names) {
-        expect(manifest.listAssets(), contains('assets/focus/$name.webp'));
-        expect(
-          manifest.listAssets(),
-          contains('assets/focus/${name}_red.webp'),
-        );
-      }
-      for (final reduced in [false, true]) {
-        await tester.pumpWidget(
-          MaterialApp(
-            home: MediaQuery(
-              data: MediaQueryData(disableAnimations: reduced),
-              child: const FocusPoster('Тревога', 'anxiety'),
-            ),
+  testWidgets('У каждой темы есть оба слоя иллюстрации', (tester) async {
+    final manifest = await AssetManifest.loadFromAssetBundle(rootBundle);
+    for (final topic in focusTopics) {
+      final name = topic.illustration;
+      expect(
+        manifest.listAssets(),
+        contains('assets/focus/$name.webp'),
+        reason: topic.title,
+      );
+      expect(manifest.listAssets(), contains('assets/focus/${name}_red.webp'));
+    }
+  });
+
+  testWidgets('Иллюстрация учитывает настройку уменьшения движения', (
+    tester,
+  ) async {
+    for (final reduced in [false, true]) {
+      await tester.pumpWidget(
+        MaterialApp(
+          key: ValueKey(reduced),
+          home: MediaQuery(
+            data: MediaQueryData(disableAnimations: reduced),
+            child: const FocusPoster('Тревога', 'anxiety'),
           ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 450));
+      final motion = find.descendant(
+        of: find.byType(FocusPoster),
+        matching: find.byType(FractionalTranslation),
+      );
+      if (reduced) {
+        expect(motion, findsNothing);
+      } else {
+        expect(
+          tester.widget<FractionalTranslation>(motion).translation,
+          isNot(Offset.zero),
         );
         await tester.pumpAndSettle();
-        final animation = find.descendant(
-          of: find.byType(FocusPoster),
-          matching: find.byType(TweenAnimationBuilder<double>),
+        expect(
+          tester.widget<FractionalTranslation>(motion).translation,
+          Offset.zero,
         );
-        expect(animation, reduced ? findsNothing : findsOneWidget);
       }
-    },
-  );
+    }
+  });
+
+  testWidgets('На главной видны четыре темы и оба действия', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 640);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    await tester.pumpWidget(
+      FieldApp(name: 'Поле зрения', store: MemoryDraftStore()),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(FocusPoster).hitTestable(), findsNWidgets(4));
+    expect(find.text('Ещё темы').hitTestable(), findsOneWidget);
+    expect(find.text('Пройти опрос').hitTestable(), findsOneWidget);
+    final title = focusTopics.first.title;
+    await tester.tap(find.text(title));
+    await tester.pumpAndSettle();
+    expect(find.text('Работа с темой'), findsOneWidget);
+    expect(find.text(title), findsOneWidget);
+  });
 
   for (final survey in [true, false]) {
     testWidgets(
@@ -86,10 +118,14 @@ void main() {
           await tester.pumpAndSettle();
         }
 
-        final topic = focusTopics.last;
-        await choose(survey ? 'Пройти опрос' : 'Выбрать тему');
+        final topic = focusTopics.singleWhere(
+          (topic) => topic.title == (survey ? 'Раздражение' : 'Прокрастинация'),
+        );
+        await choose(survey ? 'Пройти опрос' : 'Ещё темы');
         if (survey) {
+          expect(find.text('Вопрос 1 из 2'), findsOneWidget);
           await choose(topic.group.answer);
+          expect(find.text('Вопрос 2 из 2'), findsOneWidget);
           await tester.binding.handlePopRoute();
           await tester.pumpAndSettle();
           await choose(topic.group.answer);
@@ -98,6 +134,13 @@ void main() {
           await choose(topic.title);
         }
         expect(find.text(topic.title), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byType(FocusPoster),
+            matching: find.byType(Image),
+          ),
+          findsNWidgets(2),
+        );
         expect(await store.list(), isEmpty);
         final practice = practiceById(topic.practiceId)!;
         await choose(practice.title);

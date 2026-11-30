@@ -27,7 +27,7 @@ class FocusTopic {
   final String action;
   final String followUp;
   final String practiceId;
-  final String? illustration;
+  final String illustration;
 }
 
 const focusTopics = [
@@ -109,7 +109,7 @@ const focusTopics = [
     'Назовите первое видимое действие. Вместо всей уборки попробуйте освободить один угол стола.',
     'После пяти минут решите, остановиться или продолжить. Какой размер шага вам подошёл?',
     'five_minutes',
-    null,
+    'procrastination',
   ),
   FocusTopic(
     'Нерешительность',
@@ -139,7 +139,7 @@ const focusTopics = [
     'Вспомните недавний эпизод. Что именно вас задело и какую короткую паузу вы могли бы взять?',
     'Когда станет спокойнее, сформулируйте одну конкретную просьбу к собеседнику.',
     'problem_solving',
-    null,
+    'irritation',
   ),
   FocusTopic(
     'Страх оценки',
