@@ -30,12 +30,10 @@ enum _HomeTab { now, practices, screening, personal }
 class QuietFieldHome extends StatefulWidget {
   const QuietFieldHome({
     super.key,
-    required this.name,
     required this.store,
     required this.planStore,
   });
 
-  final String name;
   final DraftStore store;
   final PracticePlanStore planStore;
 
@@ -336,8 +334,6 @@ class _QuietFieldHomeState extends State<QuietFieldHome> {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _NowHeader(name: widget.name),
-                  const SizedBox(height: 12),
                   if (showToday)
                     _todayCard(plan, today, completed)
                   else
@@ -764,43 +760,4 @@ class _HomeNavigation extends StatelessWidget {
       ),
     );
   }
-}
-
-class _NowHeader extends StatelessWidget {
-  const _NowHeader({required this.name});
-
-  final String name;
-
-  @override
-  Widget build(BuildContext context) => Wrap(
-    alignment: WrapAlignment.spaceBetween,
-    crossAxisAlignment: WrapCrossAlignment.center,
-    spacing: 16,
-    runSpacing: 4,
-    children: [
-      Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const DecoratedBox(
-            decoration: BoxDecoration(
-              color: FieldColors.accent,
-              shape: BoxShape.circle,
-            ),
-            child: SizedBox.square(dimension: 8),
-          ),
-          const SizedBox(width: 8),
-          Flexible(
-            child: Text(
-              name,
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-            ),
-          ),
-        ],
-      ),
-      Text(
-        DateFormat.MMMMd('ru').format(DateTime.now()),
-        style: const TextStyle(fontSize: 14, color: FieldColors.muted),
-      ),
-    ],
-  );
 }

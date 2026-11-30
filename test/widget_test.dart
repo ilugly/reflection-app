@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:reflection_app/copy.dart';
 import 'package:reflection_app/draft.dart';
@@ -39,6 +40,11 @@ void main() {
           FieldApp(key: ValueKey(hasDraft), name: 'Поле зрения', store: store),
         );
         await tester.pumpAndSettle();
+        expect(find.text('Поле зрения'), findsNothing);
+        expect(
+          find.text(DateFormat.MMMMd('ru').format(DateTime.now())),
+          findsNothing,
+        );
         for (final label in [
           HomeCopy.question,
           hasDraft ? HomeCopy.resume : HomeCopy.write,
@@ -213,7 +219,6 @@ void main() {
     tester.view.padding = const FakeViewPadding(bottom: 34);
     addTearDown(tester.view.resetPadding);
     final home = QuietFieldHome(
-      name: 'Поле зрения',
       store: MemoryDraftStore(),
       planStore: const SecurePracticePlanStore(),
     );
@@ -251,6 +256,7 @@ void main() {
     final store = MemoryDraftStore();
     await tester.pumpWidget(FieldApp(name: 'Поле зрения', store: store));
     await tester.pumpAndSettle();
+    expect(find.text('Что вас беспокоит?').hitTestable(), findsOneWidget);
     final bar = find.byType(NavigationBar);
     expect(
       tester.widget<NavigationBar>(bar).labelBehavior,

@@ -1,5 +1,5 @@
 abstract final class HomeCopy {
-  static const question = 'С чего начнём?';
+  static const question = 'Что вас беспокоит?';
   static const write = 'Записать мысль';
   static const resume = 'Продолжить запись';
   static const entries = 'Мои записи';
