@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'conversation_review.dart';
 import 'draft_store.dart';
 import 'help_layout.dart';
 import 'practice_library.dart';
@@ -13,7 +14,7 @@ enum Situation {
   decision(
     'Откладываю решение',
     'Решение',
-    'Какой конкретный факт изменил бы выбор?',
+    'Чего я жду, чтобы решиться?',
     'Подумайте об одном бытовом решении с небольшими последствиями.',
     'problem_solving',
     [
@@ -23,9 +24,9 @@ enum Situation {
         example: 'Перед обедом уточните у организатора, во сколько начнётся встреча.',
       ),
       (
-        choice: 'Информации уже хватает',
+        choice: 'Жду, пока буду увереннее',
         action: 'Выберите вариант, который легко изменить',
-        example: 'Если главное — успеть пообедать, предложите встретиться в 15:00. Если время не подойдёт, его можно поменять.',
+        example: 'Предложите встретиться в 15:00. Если время не подойдёт, его можно поменять.',
       ),
       (
         choice: 'Пока неясно',
@@ -65,6 +66,45 @@ enum Situation {
         choice: 'Свой вариант',
         action: 'Подберите одну начальную фразу',
         example: '«У тебя будет пять минут сегодня?» Можно пока просто договориться о времени.',
+      ),
+    ],
+  ),
+  loopingThoughts(
+    'Мысли крутятся',
+    'Мысли крутятся',
+    'Какая мысль возвращается чаще всего?',
+    'Можно заметить одну мысль, даже если в голове сейчас многое сразу.',
+    'worry_time',
+    [
+      (
+        choice: 'Могу назвать одну мысль',
+        action: 'Сформулируйте её одной фразой',
+        example: '«Переживаю, что завтра забуду важную деталь». Затем спросите себя, есть ли одно действие, которое поможет вам подготовиться.',
+      ),
+      (
+        choice: 'Пока трудно выделить одну',
+        action: 'Вспомните, когда мысли начали крутиться',
+        example: 'Вспомните, чем вы занимались в тот момент. Этого достаточно для первого шага.',
+      ),
+    ],
+  ),
+  drained(
+    'После всего нет сил',
+    'После всего нет сил',
+    'Что сейчас по силам?',
+    'Выберите один маленький шаг на ближайшие минуты.',
+    'activation',
+    [
+      (
+        choice: 'Сделать что-то маленькое',
+        action: 'Выберите одно короткое дело',
+        example:
+            'Например, налейте стакан воды. После этого можно остановиться.',
+      ),
+      (
+        choice: 'Взять паузу',
+        action: 'Отложите одно несрочное дело',
+        example: 'Оставьте несрочный ответ на потом и посидите несколько минут без этой задачи.',
       ),
     ],
   );
@@ -114,6 +154,11 @@ class SituationPage extends StatelessWidget {
   Widget build(BuildContext context) => HelpPage(
     title: situation.pageTitle,
     children: [
+      if (situation == Situation.loopingThoughts ||
+          situation == Situation.drained) ...[
+        _SituationArtwork(tangled: situation == Situation.loopingThoughts),
+        const SizedBox(height: 24),
+      ],
       HelpHeading(situation.question),
       Text(
         situation.guidance,
@@ -143,6 +188,71 @@ class SituationPage extends StatelessWidget {
   );
 }
 
+class _SituationArtwork extends StatelessWidget {
+  const _SituationArtwork({required this.tangled});
+
+  final bool tangled;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        color: FieldColors.surface,
+        border: Border.all(color: FieldColors.line),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: SizedBox(
+        height: 96,
+        child: CustomPaint(painter: _ThoughtLine(tangled)),
+      ),
+    ),
+  );
+}
+
+class _ThoughtLine extends CustomPainter {
+  const _ThoughtLine(this.tangled);
+
+  final bool tangled;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.translate(size.width / 2, size.height / 2);
+    final stroke = Paint()
+      ..color = FieldColors.muted
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.4
+      ..strokeCap = StrokeCap.round;
+    if (!tangled) {
+      canvas.drawLine(const Offset(-15, 0), const Offset(8, 0), stroke);
+      canvas.drawCircle(
+        const Offset(14, 0),
+        1.6,
+        Paint()..color = FieldColors.accent,
+      );
+      return;
+    }
+    final line = Path()
+      ..moveTo(-46, 10)
+      ..cubicTo(-27, 21, 43, -30, 30, -32)
+      ..cubicTo(3, -43, -47, 22, -5, 27)
+      ..cubicTo(40, 35, 40, -26, 8, -24)
+      ..cubicTo(-25, -22, -36, 16, -24, 21)
+      ..cubicTo(-7, 29, 17, -33, -11, -32)
+      ..cubicTo(-47, -29, -13, 27, 12, 14)
+      ..cubicTo(28, 7, 27, -5, 46, -3);
+    canvas.drawPath(line, stroke);
+    canvas.drawCircle(
+      const Offset(46, -3),
+      1.8,
+      Paint()..color = FieldColors.accent,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_ThoughtLine oldDelegate) =>
+      oldDelegate.tangled != tangled;
+}
+
 class _SituationStepPage extends StatefulWidget {
   const _SituationStepPage({
     required this.store,
@@ -160,6 +270,15 @@ class _SituationStepPage extends StatefulWidget {
 
 class _SituationStepPageState extends State<_SituationStepPage> {
   bool _showNote = false;
+
+  Future<void> _openReview() async {
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => ConversationReview(store: widget.store),
+      ),
+    );
+    if (saved == true && mounted) Navigator.of(context).pop(true);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -213,6 +332,12 @@ class _SituationStepPageState extends State<_SituationStepPage> {
             ),
           ),
         const SizedBox(height: 8),
+        if (widget.situation == Situation.conversation)
+          HelpLink(
+            'Записать ожидание и итог',
+            'К записи можно вернуться после разговора',
+            _openReview,
+          ),
         HelpLink(
           practice.title,
           'Полная практика КПТ',

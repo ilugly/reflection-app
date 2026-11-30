@@ -86,10 +86,7 @@ void main() {
     expect(find.text('Откладываю решение'), findsNothing);
     await tap(tester, 'Разобрать ситуацию');
     await tap(tester, 'Откладываю решение');
-    expect(
-      find.text('Какой конкретный факт изменил бы выбор?'),
-      findsOneWidget,
-    );
+    expect(find.text('Чего я жду, чтобы решиться?'), findsOneWidget);
     await tap(tester, 'Нужно уточнить');
     expect(
       find.text('Задайте один конкретный вопрос').hitTestable(),

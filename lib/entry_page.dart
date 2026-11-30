@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'conversation_review.dart';
 import 'draft.dart';
 import 'draft_store.dart';
 import 'editor.dart';
@@ -13,6 +14,9 @@ Widget entryPage(DraftStore store, Draft? entry, String exitLabel) {
   final id = entry?.activityId;
   if (entry == null || id == null) {
     return ThoughtEditor(store: store, draft: entry, exitLabel: exitLabel);
+  }
+  if (id == ConversationReview.activityId) {
+    return ConversationReview(store: store, entry: entry);
   }
   final practice = practiceById(id);
   if (practice != null) {

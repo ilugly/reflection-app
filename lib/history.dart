@@ -1,12 +1,14 @@
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'conversation_review.dart';
 import 'copy.dart';
 import 'draft.dart';
 import 'draft_store.dart';
 import 'entry_page.dart';
-import 'screeners.dart';
 import 'history_copy.dart';
+import 'history_error.dart';
+import 'screeners.dart';
 import 'theme.dart';
 
 class EntryHistory extends StatefulWidget {
@@ -86,11 +88,15 @@ class _EntryHistoryState extends State<EntryHistory> {
   Widget _row(Draft entry) {
     final date = DateFormat.yMMMd('ru').format(entry.updatedAt.toLocal());
     final scale = Screener.byId(entry.activityId);
-    final state = scale != null
-        ? '${scale.id} · ${entry.answer('score')}/${scale.maxScore}'
-        : entry.completed
-        ? HistoryCopy.finished
-        : HistoryCopy.draft;
+    final state = switch ((scale, entry.activityId)) {
+      (final scale?, _) =>
+        '${scale.id} · ${entry.answer('score')}/${scale.maxScore}',
+      (_, ConversationReview.activityId) =>
+        entry.answer(ConversationReview.observedKey).isEmpty
+            ? 'Добавить итог разговора'
+            : 'Итог разговора',
+      _ => entry.completed ? HistoryCopy.finished : HistoryCopy.draft,
+    };
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(vertical: 5),
       onTap: _busy ? null : () => _edit(entry),
@@ -124,19 +130,9 @@ class _EntryHistoryState extends State<EntryHistory> {
           child: FutureBuilder<List<Draft>>(
             future: _entries,
             builder: (context, snapshot) {
-              if (snapshot.hasError) {
-                return Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Text(HistoryCopy.loadError),
-                      TextButton(
-                        onPressed: _reload,
-                        child: const Text(EditorCopy.retry),
-                      ),
-                    ],
-                  ),
-                );
+              if (snapshot.hasError &&
+                  snapshot.connectionState == ConnectionState.done) {
+                return HistoryLoadError(onRetry: _reload);
               }
               if (!snapshot.hasData) {
                 return const Center(child: CircularProgressIndicator());
