@@ -644,60 +644,124 @@ class _HomeNavigation extends StatelessWidget {
   final _HomeTab selected;
   final ValueChanged<_HomeTab> onSelected;
 
+  static const _indicatorRadius = BorderRadius.all(Radius.circular(16));
+  static const _destinations = [
+    NavigationDestination(
+      icon: Icon(Icons.home_outlined),
+      selectedIcon: Icon(Icons.home_rounded),
+      label: 'Сейчас',
+    ),
+    NavigationDestination(
+      icon: Icon(Icons.self_improvement_rounded),
+      label: 'Практики',
+    ),
+    NavigationDestination(
+      icon: Icon(Icons.assignment_outlined),
+      selectedIcon: Icon(Icons.assignment_rounded),
+      label: 'Тесты',
+    ),
+    NavigationDestination(
+      icon: Icon(Icons.person_outline_rounded),
+      selectedIcon: Icon(Icons.person_rounded),
+      label: 'Моё',
+    ),
+  ];
+
   @override
-  Widget build(BuildContext context) => SafeArea(
-    top: false,
-    minimum: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-    child: Align(
-      heightFactor: 1,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 280),
-        child: Material(
-          color: FieldColors.surface,
-          shape: const StadiumBorder(side: BorderSide(color: FieldColors.line)),
-          clipBehavior: Clip.antiAlias,
-          child: NavigationBar(
-            height: 52,
-            elevation: 0,
-            backgroundColor: Colors.transparent,
-            indicatorColor: FieldColors.line,
-            labelBehavior: NavigationDestinationLabelBehavior.alwaysHide,
-            animationDuration: MediaQuery.disableAnimationsOf(context)
-                ? Duration.zero
-                : const Duration(milliseconds: 200),
-            selectedIndex: selected.index,
-            onDestinationSelected: (index) =>
-                onSelected(_HomeTab.values[index]),
-            destinations: const [
-              NavigationDestination(
-                icon: Icon(Icons.home_outlined),
-                selectedIcon: Icon(Icons.home, color: FieldColors.accent),
-                label: 'Сейчас',
+  Widget build(BuildContext context) {
+    final duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 220);
+    return SafeArea(
+      top: false,
+      minimum: const EdgeInsets.fromLTRB(20, 6, 20, 10),
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 4),
+        child: Align(
+          heightFactor: 1,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 320),
+            child: Material(
+              color: const Color(0xff232324),
+              elevation: 3,
+              shadowColor: const Color(0x55000000),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(26),
+                side: const BorderSide(color: Color(0xff333334)),
               ),
-              NavigationDestination(
-                icon: Icon(Icons.self_improvement),
-                selectedIcon: Icon(
-                  Icons.self_improvement,
-                  color: FieldColors.accent,
+              clipBehavior: Clip.antiAlias,
+              child: Padding(
+                padding: const EdgeInsets.all(6),
+                child: Stack(
+                  children: [
+                    Positioned.fill(
+                      child: IgnorePointer(
+                        child: AnimatedAlign(
+                          alignment: AlignmentDirectional(
+                            2 * selected.index / (_destinations.length - 1) - 1,
+                            0,
+                          ),
+                          duration: duration,
+                          curve: Curves.easeOutCubic,
+                          child: FractionallySizedBox(
+                            widthFactor: 1 / _destinations.length,
+                            child: Center(
+                              child: Container(
+                                key: const ValueKey(
+                                  'home-navigation-indicator',
+                                ),
+                                width: 52,
+                                height: 44,
+                                decoration: BoxDecoration(
+                                  color: const Color(0xff3b2b2c),
+                                  borderRadius: _indicatorRadius,
+                                  border: Border.all(
+                                    color: const Color(0xff573a3a),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    NavigationBarTheme(
+                      data: NavigationBarThemeData(
+                        iconTheme: WidgetStateProperty.resolveWith(
+                          (states) => IconThemeData(
+                            size: 26,
+                            color: states.contains(WidgetState.selected)
+                                ? FieldColors.accent
+                                : FieldColors.muted,
+                          ),
+                        ),
+                      ),
+                      child: NavigationBar(
+                        height: 52,
+                        elevation: 0,
+                        backgroundColor: Colors.transparent,
+                        indicatorColor: Colors.transparent,
+                        indicatorShape: const RoundedRectangleBorder(
+                          borderRadius: _indicatorRadius,
+                        ),
+                        labelBehavior:
+                            NavigationDestinationLabelBehavior.alwaysHide,
+                        animationDuration: duration,
+                        selectedIndex: selected.index,
+                        onDestinationSelected: (index) =>
+                            onSelected(_HomeTab.values[index]),
+                        destinations: _destinations,
+                      ),
+                    ),
+                  ],
                 ),
-                label: 'Практики',
               ),
-              NavigationDestination(
-                icon: Icon(Icons.assignment_outlined),
-                selectedIcon: Icon(Icons.assignment, color: FieldColors.accent),
-                label: 'Тесты',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.person_outline),
-                selectedIcon: Icon(Icons.person, color: FieldColors.accent),
-                label: 'Моё',
-              ),
-            ],
+            ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _NowHeader extends StatelessWidget {

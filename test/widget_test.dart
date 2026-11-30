@@ -86,6 +86,8 @@ void main() {
     await tap(tester, 'Завершить');
     expect(find.text(HomeCopy.question), findsOneWidget);
 
+    await tester.ensureVisible(find.text('Откладываю разговор'));
+    await tester.pumpAndSettle();
     await tap(tester, 'Откладываю разговор');
     expect(find.text('Чего хочется от разговора?'), findsOneWidget);
     await tap(tester, 'Попросить');
@@ -142,6 +144,34 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.text(HomeCopy.question), findsOneWidget);
+  });
+
+  testWidgets('Выделение вкладки перемещается внутри панели на узком экране', (
+    tester,
+  ) async {
+    setScreen(tester, const Size(320, 640));
+    tester.view.padding = const FakeViewPadding(bottom: 24);
+    addTearDown(tester.view.resetPadding);
+    await tester.pumpWidget(
+      FieldApp(name: 'Поле зрения', store: MemoryDraftStore()),
+    );
+    await tester.pumpAndSettle();
+
+    final indicator = find.byKey(const ValueKey('home-navigation-indicator'));
+    final start = tester.getCenter(findHomeTab('Сейчас'));
+    final end = tester.getCenter(findHomeTab('Тесты'));
+    expect(tester.getCenter(indicator), start);
+    expect(tester.getRect(find.byType(NavigationBar)).bottom, lessThan(616));
+
+    await tester.tap(findHomeTab('Тесты'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 110));
+    expect(tester.getCenter(indicator).dx, greaterThan(start.dx));
+    expect(tester.getCenter(indicator).dx, lessThan(end.dx));
+
+    await tester.pumpAndSettle();
+    expect(tester.getCenter(indicator), end);
+    expect(find.text('Как прошли последние две недели?'), findsOneWidget);
   });
 
   testWidgets('На 320 px и 200% действие доступно с открытой клавиатурой', (
