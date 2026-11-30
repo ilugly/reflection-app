@@ -8,6 +8,7 @@ import 'package:reflection_app/main.dart';
 import 'package:reflection_app/practices.dart';
 import 'package:reflection_app/screeners.dart';
 
+import 'home_navigation_finders.dart';
 import 'memory_draft_store.dart';
 
 Future<void> tapLabel(WidgetTester tester, String label) async {
@@ -65,7 +66,7 @@ void main() {
       (tester) async {
         final store = MemoryDraftStore();
         await startApp(tester, store);
-        await tapLabel(tester, 'Тесты');
+        await tapHomeTab(tester, 'Тесты');
         await tapLabel(tester, scale.title);
         expect(
           tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
@@ -110,7 +111,7 @@ void main() {
     (tester) async {
       final store = MemoryDraftStore();
       await startApp(tester, store);
-      await tapLabel(tester, 'Тесты');
+      await tapHomeTab(tester, 'Тесты');
       await tapLabel(tester, 'Тревога');
       await tapLabel(tester, 'Ни разу');
       await tapLabel(tester, 'Далее');
@@ -128,7 +129,7 @@ void main() {
       final restored = Draft.fromJson(record.toJson());
       expect(restored.activityId, 'GAD-2');
       await startApp(tester, store);
-      await tapLabel(tester, 'Моё');
+      await tapHomeTab(tester, 'Моё');
       await tapLabel(tester, HomeCopy.entries);
       await tapLabel(tester, 'Тревога');
       expect(find.text('1 из 6 баллов'), findsOneWidget);
@@ -142,7 +143,7 @@ void main() {
       final store = MemoryDraftStore();
       await startApp(tester, store);
       final practice = practiceById('activation')!;
-      await tapLabel(tester, 'Практики');
+      await tapHomeTab(tester, 'Практики');
       await tapLabel(tester, Concern.mood.label);
       await tapLabel(tester, practice.title);
       await tapLabel(tester, 'Начать практику');
@@ -151,7 +152,7 @@ void main() {
       await tester.enterText(find.byType(EditableText), plan);
       await tester.pumpAndSettle();
       await startApp(tester, store);
-      await tapLabel(tester, 'Моё');
+      await tapHomeTab(tester, 'Моё');
       await tapLabel(tester, 'Продолжить практику');
       expect(find.text(practice.steps[1].question), findsOneWidget);
       expect(find.text(plan), findsOneWidget);
@@ -181,7 +182,7 @@ void main() {
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       final store = MemoryDraftStore();
       await startApp(tester, store);
-      await tapLabel(tester, 'Практики');
+      await tapHomeTab(tester, 'Практики');
       await tapLabel(tester, Concern.criticism.label);
       final practice = practiceById('perspective')!;
       await tapLabel(tester, practice.title);
@@ -222,7 +223,7 @@ void main() {
         await store.write(entry);
       }
       await startApp(tester, store);
-      await tapLabel(tester, 'Моё');
+      await tapHomeTab(tester, 'Моё');
       await tapLabel(tester, HomeCopy.entries);
       await tapLabel(tester, 'PHQ-2 · 2');
       expect(find.text('4 из 6 баллов'), findsOneWidget);
@@ -242,7 +243,7 @@ void main() {
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       final handle = tester.ensureSemantics();
       await startApp(tester, MemoryDraftStore());
-      await tapLabel(tester, 'Тесты');
+      await tapHomeTab(tester, 'Тесты');
       await tapLabel(tester, 'Тревога');
       await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
       await tapLabel(tester, 'Почти каждый день');

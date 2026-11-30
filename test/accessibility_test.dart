@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:reflection_app/copy.dart';
 import 'package:reflection_app/main.dart';
 
+import 'home_navigation_finders.dart';
 import 'memory_draft_store.dart';
 
 void main() {
@@ -19,8 +20,7 @@ void main() {
     await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
     await expectLater(tester, meetsGuideline(textContrastGuideline));
 
-    await tester.tap(find.text('Моё'));
-    await tester.pumpAndSettle();
+    await tapHomeTab(tester, 'Моё');
     await tester.tap(find.text(HomeCopy.write));
     await tester.pumpAndSettle();
 
@@ -44,8 +44,7 @@ void main() {
     final store = MemoryDraftStore();
     await tester.pumpWidget(FieldApp(name: 'Поле зрения', store: store));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Моё'));
-    await tester.pumpAndSettle();
+    await tapHomeTab(tester, 'Моё');
     await tester.ensureVisible(find.text(HomeCopy.write));
     await tester.pumpAndSettle();
     await tester.tap(find.text(HomeCopy.write));

@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:reflection_app/main.dart';
 import 'package:reflection_app/practice_plan.dart';
 
+import 'home_navigation_finders.dart';
 import 'memory_draft_store.dart';
 
 PracticePlan makePlan(
@@ -184,7 +185,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(permissionRequests, 0);
-      await tap('Моё');
+      await tapHomeTab(tester, 'Моё');
       await tap('Календарь практики');
       await tap('28 дней');
       expect(find.text('Выполнено 0 из 2'), findsOneWidget);

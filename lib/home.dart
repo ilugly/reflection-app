@@ -651,67 +651,45 @@ class _HomeNavigation extends StatelessWidget {
     child: Align(
       heightFactor: 1,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 420),
+        constraints: const BoxConstraints(maxWidth: 280),
         child: Material(
           color: FieldColors.surface,
           shape: const StadiumBorder(side: BorderSide(color: FieldColors.line)),
           clipBehavior: Clip.antiAlias,
           child: NavigationBar(
-            height: 56,
+            height: 52,
             elevation: 0,
             backgroundColor: Colors.transparent,
-            indicatorColor: FieldColors.accentSurface,
-            labelPadding: EdgeInsets.zero,
+            indicatorColor: FieldColors.line,
+            labelBehavior: NavigationDestinationLabelBehavior.alwaysHide,
             animationDuration: MediaQuery.disableAnimationsOf(context)
                 ? Duration.zero
                 : const Duration(milliseconds: 200),
-            labelTextStyle: WidgetStateProperty.resolveWith(
-              (states) => TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-                color: states.contains(WidgetState.selected)
-                    ? FieldColors.accent
-                    : FieldColors.muted,
-              ),
-            ),
             selectedIndex: selected.index,
             onDestinationSelected: (index) =>
                 onSelected(_HomeTab.values[index]),
             destinations: const [
               NavigationDestination(
-                icon: Icon(Icons.today_outlined, size: 22),
-                selectedIcon: Icon(
-                  Icons.today,
-                  size: 22,
-                  color: FieldColors.accent,
-                ),
+                icon: Icon(Icons.home_outlined),
+                selectedIcon: Icon(Icons.home, color: FieldColors.accent),
                 label: 'Сейчас',
               ),
               NavigationDestination(
-                icon: Icon(Icons.grid_view_outlined, size: 22),
+                icon: Icon(Icons.self_improvement),
                 selectedIcon: Icon(
-                  Icons.grid_view,
-                  size: 22,
+                  Icons.self_improvement,
                   color: FieldColors.accent,
                 ),
                 label: 'Практики',
               ),
               NavigationDestination(
-                icon: Icon(Icons.assignment_outlined, size: 22),
-                selectedIcon: Icon(
-                  Icons.assignment,
-                  size: 22,
-                  color: FieldColors.accent,
-                ),
+                icon: Icon(Icons.assignment_outlined),
+                selectedIcon: Icon(Icons.assignment, color: FieldColors.accent),
                 label: 'Тесты',
               ),
               NavigationDestination(
-                icon: Icon(Icons.bookmark_border, size: 22),
-                selectedIcon: Icon(
-                  Icons.bookmark,
-                  size: 22,
-                  color: FieldColors.accent,
-                ),
+                icon: Icon(Icons.person_outline),
+                selectedIcon: Icon(Icons.person, color: FieldColors.accent),
                 label: 'Моё',
               ),
             ],

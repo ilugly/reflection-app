@@ -4,6 +4,7 @@ import 'package:reflection_app/copy.dart';
 import 'package:reflection_app/draft.dart';
 import 'package:reflection_app/main.dart';
 
+import 'home_navigation_finders.dart';
 import 'memory_draft_store.dart';
 
 void setScreen(WidgetTester tester, Size size) {
@@ -40,12 +41,11 @@ void main() {
           hasDraft ? HomeCopy.resume : HomeCopy.write,
           'Разобрать ситуацию',
           'Нужна помощь',
-          'Сейчас',
-          'Практики',
-          'Тесты',
-          'Моё',
         ]) {
           expect(find.text(label).hitTestable(), findsOneWidget);
+        }
+        for (final tab in ['Сейчас', 'Практики', 'Тесты', 'Моё']) {
+          expect(findHomeTab(tab).hitTestable(), findsOneWidget);
         }
       }
     });
@@ -126,7 +126,7 @@ void main() {
     await tester.pumpWidget(FieldApp(name: 'Поле зрения', store: store));
     await tester.pumpAndSettle();
 
-    await tap(tester, 'Практики');
+    await tapHomeTab(tester, 'Практики');
     await tap(tester, 'Откладываю или избегаю');
     await tap(tester, 'Приблизиться маленьким шагом');
     await tap(tester, 'Начать практику');
@@ -156,8 +156,16 @@ void main() {
     final store = MemoryDraftStore();
     await tester.pumpWidget(FieldApp(name: 'Поле зрения', store: store));
     await tester.pumpAndSettle();
+    final bar = find.byType(NavigationBar);
+    expect(
+      tester.widget<NavigationBar>(bar).labelBehavior,
+      NavigationDestinationLabelBehavior.alwaysHide,
+    );
     for (final tab in ['Сейчас', 'Практики', 'Тесты', 'Моё']) {
-      expect(find.text(tab).hitTestable(), findsOneWidget);
+      final target = findHomeTab(tab).hitTestable();
+      expect(target, findsOneWidget);
+      expect(tester.getSize(target).shortestSide, greaterThanOrEqualTo(48));
+      expect(find.bySemanticsLabel(RegExp(tab)), findsOneWidget);
     }
     await tester.ensureVisible(find.text('Разобрать ситуацию'));
     await tester.pumpAndSettle();

@@ -5,6 +5,7 @@ import 'package:reflection_app/draft.dart';
 import 'package:reflection_app/history_copy.dart';
 import 'package:reflection_app/main.dart';
 
+import 'home_navigation_finders.dart';
 import 'memory_draft_store.dart';
 
 void main() {
@@ -21,7 +22,7 @@ void main() {
         await tester.pumpAndSettle();
       }
 
-      await tap('Моё');
+      await tapHomeTab(tester, 'Моё');
       await tap(HomeCopy.write);
       await tester.enterText(
         find.byType(EditableText),
@@ -66,8 +67,7 @@ void main() {
       Future<void> openHistory() async {
         await tester.pumpWidget(FieldApp(name: 'Поле зрения', store: store));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Моё'));
-        await tester.pumpAndSettle();
+        await tapHomeTab(tester, 'Моё');
         await tester.tap(find.text(HomeCopy.entries));
         await tester.pumpAndSettle();
       }
@@ -110,7 +110,7 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    await tap('Моё');
+    await tapHomeTab(tester, 'Моё');
     await tap(HomeCopy.entries);
     await tap(HomeCopy.write);
     const second = 'Подготовил тему для встречи.';
