@@ -644,7 +644,6 @@ class _HomeNavigation extends StatelessWidget {
   final _HomeTab selected;
   final ValueChanged<_HomeTab> onSelected;
 
-  static const _indicatorRadius = BorderRadius.all(Radius.circular(16));
   static const _destinations = [
     NavigationDestination(
       icon: Icon(Icons.home_outlined),
@@ -680,18 +679,17 @@ class _HomeNavigation extends StatelessWidget {
         child: Align(
           heightFactor: 1,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 320),
+            constraints: const BoxConstraints(maxWidth: 340),
             child: Material(
-              color: const Color(0xff232324),
+              color: const Color(0xff252527),
               elevation: 3,
               shadowColor: const Color(0x55000000),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(26),
-                side: const BorderSide(color: Color(0xff333334)),
+              shape: const StadiumBorder(
+                side: BorderSide(color: Color(0xff3d3d40)),
               ),
               clipBehavior: Clip.antiAlias,
               child: Padding(
-                padding: const EdgeInsets.all(6),
+                padding: const EdgeInsets.all(4),
                 child: Stack(
                   children: [
                     Positioned.fill(
@@ -705,19 +703,14 @@ class _HomeNavigation extends StatelessWidget {
                           curve: Curves.easeOutCubic,
                           child: FractionallySizedBox(
                             widthFactor: 1 / _destinations.length,
-                            child: Center(
-                              child: Container(
-                                key: const ValueKey(
-                                  'home-navigation-indicator',
-                                ),
-                                width: 52,
-                                height: 44,
-                                decoration: BoxDecoration(
-                                  color: const Color(0xff3b2b2c),
-                                  borderRadius: _indicatorRadius,
-                                  border: Border.all(
-                                    color: const Color(0xff573a3a),
-                                  ),
+                            heightFactor: 1,
+                            child: const Padding(
+                              padding: EdgeInsets.symmetric(horizontal: 2),
+                              child: DecoratedBox(
+                                key: ValueKey('home-navigation-indicator'),
+                                decoration: ShapeDecoration(
+                                  color: Color(0xff3f3f42),
+                                  shape: StadiumBorder(),
                                 ),
                               ),
                             ),
@@ -741,9 +734,6 @@ class _HomeNavigation extends StatelessWidget {
                         elevation: 0,
                         backgroundColor: Colors.transparent,
                         indicatorColor: Colors.transparent,
-                        indicatorShape: const RoundedRectangleBorder(
-                          borderRadius: _indicatorRadius,
-                        ),
                         labelBehavior:
                             NavigationDestinationLabelBehavior.alwaysHide,
                         animationDuration: duration,

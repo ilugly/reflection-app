@@ -158,8 +158,35 @@ void main() {
     await tester.pumpAndSettle();
 
     final indicator = find.byKey(const ValueKey('home-navigation-indicator'));
-    final start = tester.getCenter(findHomeTab('Сейчас'));
+    final homeTab = findHomeTab('Сейчас');
+    final start = tester.getCenter(homeTab);
     final end = tester.getCenter(findHomeTab('Тесты'));
+    expect(
+      find.ancestor(
+        of: indicator,
+        matching: find.byWidgetPredicate(
+          (widget) => widget is Material && widget.shape is StadiumBorder,
+        ),
+      ),
+      findsOneWidget,
+    );
+    final decoration = tester.widget<DecoratedBox>(indicator).decoration;
+    expect(
+      decoration,
+      isA<ShapeDecoration>().having(
+        (d) => d.shape,
+        'shape',
+        isA<StadiumBorder>(),
+      ),
+    );
+    expect(
+      tester.getSize(indicator).width,
+      greaterThan(tester.getSize(indicator).height),
+    );
+    expect(
+      tester.getRect(indicator).left,
+      greaterThan(tester.getRect(homeTab).left),
+    );
     expect(tester.getCenter(indicator), start);
     expect(tester.getRect(find.byType(NavigationBar)).bottom, lessThan(616));
 
