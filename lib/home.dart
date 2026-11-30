@@ -668,14 +668,23 @@ class _HomeNavigation extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final duration = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
         : const Duration(milliseconds: 220);
-    return SafeArea(
-      top: false,
-      minimum: const EdgeInsets.fromLTRB(20, 6, 20, 10),
-      child: Padding(
-        padding: const EdgeInsets.only(bottom: 4),
+    final lowerOnIPhone =
+        theme.platform == TargetPlatform.iOS &&
+        MediaQuery.orientationOf(context) == Orientation.portrait;
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
+    final bottomGap =
+        (bottomInset - (lowerOnIPhone ? 10 : 0)).clamp(10.0, double.infinity) +
+        4;
+    return MediaQuery.removePadding(
+      context: context,
+      removeBottom: true,
+      child: SafeArea(
+        top: false,
+        minimum: EdgeInsets.fromLTRB(20, 6, 20, bottomGap),
         child: Align(
           heightFactor: 1,
           child: ConstrainedBox(
@@ -718,14 +727,17 @@ class _HomeNavigation extends StatelessWidget {
                         ),
                       ),
                     ),
-                    NavigationBarTheme(
-                      data: NavigationBarThemeData(
-                        iconTheme: WidgetStateProperty.resolveWith(
-                          (states) => IconThemeData(
-                            size: 26,
-                            color: states.contains(WidgetState.selected)
-                                ? FieldColors.accent
-                                : FieldColors.muted,
+                    Theme(
+                      data: theme.copyWith(
+                        splashFactory: NoSplash.splashFactory,
+                        navigationBarTheme: NavigationBarThemeData(
+                          iconTheme: WidgetStateProperty.resolveWith(
+                            (states) => IconThemeData(
+                              size: 26,
+                              color: states.contains(WidgetState.selected)
+                                  ? FieldColors.accent
+                                  : FieldColors.muted,
+                            ),
                           ),
                         ),
                       ),

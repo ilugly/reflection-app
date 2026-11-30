@@ -2,7 +2,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:reflection_app/copy.dart';
 import 'package:reflection_app/draft.dart';
+import 'package:reflection_app/home.dart';
 import 'package:reflection_app/main.dart';
+import 'package:reflection_app/practice_plan_store.dart';
+import 'package:reflection_app/theme.dart';
 
 import 'home_navigation_finders.dart';
 import 'memory_draft_store.dart';
@@ -159,6 +162,10 @@ void main() {
 
     final indicator = find.byKey(const ValueKey('home-navigation-indicator'));
     final homeTab = findHomeTab('Сейчас');
+    expect(
+      Theme.of(tester.element(homeTab)).splashFactory,
+      NoSplash.splashFactory,
+    );
     final start = tester.getCenter(homeTab);
     final end = tester.getCenter(findHomeTab('Тесты'));
     expect(
@@ -199,6 +206,37 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.getCenter(indicator), end);
     expect(find.text('Как прошли последние две недели?'), findsOneWidget);
+  });
+
+  testWidgets('На iPhone панель ближе к нижней полосе жестов', (tester) async {
+    setScreen(tester, const Size(390, 844));
+    tester.view.padding = const FakeViewPadding(bottom: 34);
+    addTearDown(tester.view.resetPadding);
+    final home = QuietFieldHome(
+      name: 'Поле зрения',
+      store: MemoryDraftStore(),
+      planStore: const SecurePracticePlanStore(),
+    );
+
+    for (final (platform, expectedGap) in [
+      (TargetPlatform.android, 38),
+      (TargetPlatform.iOS, 28),
+    ]) {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: fieldTheme.copyWith(platform: platform),
+          home: home,
+        ),
+      );
+      await tester.pumpAndSettle();
+      final capsule = find.ancestor(
+        of: find.byType(NavigationBar),
+        matching: find.byWidgetPredicate(
+          (widget) => widget is Material && widget.shape is StadiumBorder,
+        ),
+      );
+      expect(844 - tester.getRect(capsule).bottom, expectedGap);
+    }
   });
 
   testWidgets('На 320 px и 200% действие доступно с открытой клавиатурой', (
