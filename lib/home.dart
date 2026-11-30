@@ -10,7 +10,9 @@ import 'draft_store.dart';
 import 'entry_page.dart';
 import 'help_layout.dart';
 import 'history.dart';
-import 'point_field.dart';
+import 'focus_pages.dart';
+import 'focus_poster.dart';
+import 'focus_topics.dart';
 import 'practice_calendar_page.dart';
 import 'practice_library.dart';
 import 'practice_plan.dart';
@@ -43,6 +45,7 @@ class QuietFieldHome extends StatefulWidget {
 
 class _QuietFieldHomeState extends State<QuietFieldHome> {
   _HomeTab _tab = _HomeTab.now;
+  bool _showSituations = false;
   Draft? _draft;
   bool _loading = true;
   bool _readFailed = false;
@@ -316,14 +319,6 @@ class _QuietFieldHomeState extends State<QuietFieldHome> {
       final completed = plan != null && _program!.completed(plan, today);
       final showToday = plan != null && _program!.canStartOn(today);
       const padding = EdgeInsets.fromLTRB(24, 20, 24, 8);
-      final textScale = (MediaQuery.textScalerOf(context).scale(16) / 16).clamp(
-        1.0,
-        2.0,
-      );
-      final fieldHeight =
-          (bounds.maxHeight - 452).clamp(80.0, 224.0) / textScale;
-      final displaySize = (bounds.maxWidth * .115).clamp(38.0, 52.0);
-      final questionSize = displaySize + (22 - displaySize) * (textScale - 1);
       return SingleChildScrollView(
         key: const PageStorageKey(_HomeTab.now),
         padding: padding,
@@ -345,28 +340,39 @@ class _QuietFieldHomeState extends State<QuietFieldHome> {
                   const SizedBox(height: 12),
                   if (showToday)
                     _todayCard(plan, today, completed)
-                  else ...[
-                    ExcludeSemantics(
-                      child: RepaintBoundary(
-                        child: SizedBox(
-                          height: fieldHeight,
-                          child: const CustomPaint(painter: PointField()),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
+                  else
                     Semantics(
                       header: true,
-                      child: Text(
+                      child: const Text(
                         HomeCopy.question,
-                        style: FieldType.heading.copyWith(
-                          fontSize: questionSize,
-                          height: 1.02,
-                          letterSpacing: -1.5,
-                        ),
+                        style: FieldType.heading,
                       ),
                     ),
+                  const SizedBox(height: 6),
+                  if (!showToday &&
+                      !_showSituations &&
+                      bounds.maxHeight >= 620 &&
+                      bounds.maxWidth >= 350 &&
+                      MediaQuery.textScalerOf(context).scale(16) <= 20) ...[
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 8,
+                      children: [
+                        for (final topic in focusTopics.take(2))
+                          Expanded(
+                            child: FocusPoster(
+                              topic.title,
+                              topic.illustration,
+                              onTap: () => _open(
+                                FocusDetail(store: widget.store, topic: topic),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
                   ],
+                  if (!showToday) _focusChoices(),
                   const SizedBox(height: 16),
                 ],
               ),
@@ -382,36 +388,88 @@ class _QuietFieldHomeState extends State<QuietFieldHome> {
                     ),
                     child: Column(
                       children: [
-                        for (final situation in Situation.values)
+                        if (_loading)
+                          const Padding(
+                            padding: EdgeInsets.all(16),
+                            child: Text('Открываем черновик…'),
+                          )
+                        else if (_readFailed)
                           HelpLink(
-                            situation.title,
+                            HomeCopy.readError,
+                            EditorCopy.retry,
+                            _read,
+                            inset: 16,
+                          )
+                        else
+                          HelpLink(
+                            _draft == null
+                                ? HomeCopy.write
+                                : _draft!.activityId == null
+                                ? HomeCopy.resume
+                                : 'Продолжить практику',
                             null,
                             () => _open(
-                              SituationPage(
-                                store: widget.store,
-                                situation: situation,
-                              ),
+                              entryPage(widget.store, _draft, EditorCopy.back),
                             ),
                             inset: 16,
                             accented: true,
-                            showDivider: situation != Situation.values.last,
+                          ),
+                        Semantics(
+                          expanded: _showSituations,
+                          child: ListTile(
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 8,
+                            ),
+                            title: const Text(
+                              'Разобрать ситуацию',
+                              style: TextStyle(
+                                fontSize: 17,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                            trailing: Icon(
+                              _showSituations
+                                  ? Icons.expand_less
+                                  : Icons.expand_more,
+                              color: FieldColors.accent,
+                            ),
+                            onTap: () => setState(
+                              () => _showSituations = !_showSituations,
+                            ),
+                          ),
+                        ),
+                        if (_showSituations)
+                          Column(
+                            children: [
+                              for (final situation in Situation.values)
+                                HelpLink(
+                                  situation.title,
+                                  null,
+                                  () => _open(
+                                    SituationPage(
+                                      store: widget.store,
+                                      situation: situation,
+                                    ),
+                                  ),
+                                  inset: 16,
+                                  accented: true,
+                                  showDivider:
+                                      situation != Situation.values.last,
+                                ),
+                            ],
                           ),
                       ],
                     ),
                   ),
+                  if (showToday) _focusChoices(),
                   const SizedBox(height: 4),
-                  Wrap(
-                    children: [
-                      TextButton(
-                        onPressed: () => _open(const SupportPage()),
-                        child: const Text('Нужна помощь'),
-                      ),
-                      if (!_planReadFailed && _program?.dismissed == false)
-                        TextButton(
-                          onPressed: _setupPlan,
-                          child: const Text('Настроить личный план'),
-                        ),
-                    ],
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton(
+                      onPressed: () => _open(const SupportPage()),
+                      child: const Text('Нужна помощь'),
+                    ),
                   ),
                 ],
               ),
@@ -420,6 +478,20 @@ class _QuietFieldHomeState extends State<QuietFieldHome> {
         ),
       );
     },
+  );
+
+  Widget _focusChoices() => Wrap(
+    spacing: 8,
+    children: [
+      OutlinedButton(
+        onPressed: () => _open(FocusCatalog(store: widget.store)),
+        child: const Text('Выбрать тему'),
+      ),
+      TextButton(
+        onPressed: () => _open(FocusSurvey(store: widget.store)),
+        child: const Text('Пройти опрос'),
+      ),
+    ],
   );
 
   Widget _todayCard(PracticePlan plan, DateTime today, bool completed) {

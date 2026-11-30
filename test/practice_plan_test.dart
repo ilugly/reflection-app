@@ -88,11 +88,13 @@ void main() {
     }
 
     await launch();
-    expect(find.text('Откладываю решение').hitTestable(), findsOneWidget);
+    expect(find.text('Разобрать ситуацию').hitTestable(), findsOneWidget);
+    await tap(tester, 'Моё');
     await tap(tester, 'Настроить личный план');
     await tap(tester, 'Пока не знаю');
     await tap(tester, 'Пропустить');
     await launch();
+    expect((await store.read()).dismissed, isTrue);
     expect(find.text('Настроить личный план'), findsNothing);
 
     await tap(tester, 'Моё');
@@ -113,7 +115,7 @@ void main() {
     expect(find.text('Сегодня').hitTestable(), findsOneWidget);
     expect(find.text('После обеда'), findsOneWidget);
     expect(find.text('Начать').hitTestable(), findsOneWidget);
-    expect(find.text('Откладываю разговор').hitTestable(), findsOneWidget);
+    expect(find.text('Разобрать ситуацию').hitTestable(), findsOneWidget);
     await tap(tester, 'Начать');
     await tap(tester, 'Короткий вариант');
     expect(find.text('Провести минуту у открытого окна.'), findsOneWidget);
@@ -150,6 +152,7 @@ void main() {
     await tester.pumpWidget(const FieldApp(name: 'Поле зрения'));
     await tester.pumpAndSettle();
 
+    await tap(tester, 'Моё');
     await tap(tester, 'Настроить личный план');
     await tap(tester, 'Мало сил и интереса');
     await tap(tester, 'Чаще выходить на воздух');
@@ -158,6 +161,7 @@ void main() {
     await tap(tester, 'По выбранным дням');
     await tap(tester, 'Пн');
     await tap(tester, 'Сохранить план');
+    await tap(tester, 'Сейчас');
     expect(find.text('Шаг выполнен'), findsOneWidget);
     expect(tester.takeException(), isNull);
     final data = await store.read();

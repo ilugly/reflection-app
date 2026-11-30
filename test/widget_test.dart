@@ -37,8 +37,8 @@ void main() {
         await tester.pumpAndSettle();
         for (final label in [
           HomeCopy.question,
-          'Откладываю решение',
-          'Откладываю разговор',
+          hasDraft ? HomeCopy.resume : HomeCopy.write,
+          'Разобрать ситуацию',
           'Нужна помощь',
           'Сейчас',
           'Практики',
@@ -51,14 +51,28 @@ void main() {
     });
   }
 
-  testWidgets('Обе ситуации показывают действие за два нажатия без записи', (
+  testWidgets('Запись с главной можно продолжить после возврата', (
     tester,
   ) async {
+    final store = MemoryDraftStore();
+    await tester.pumpWidget(FieldApp(name: 'Поле зрения', store: store));
+    await tester.pumpAndSettle();
+    await tap(tester, HomeCopy.write);
+    await tester.enterText(find.byType(EditableText), 'Мысль по дороге домой');
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await tap(tester, HomeCopy.resume);
+    expect(find.text('Мысль по дороге домой'), findsOneWidget);
+  });
+
+  testWidgets('Выбор ситуации ведёт к действию без записи', (tester) async {
     setScreen(tester, const Size(360, 640));
     final store = MemoryDraftStore();
     await tester.pumpWidget(FieldApp(name: 'Поле зрения', store: store));
     await tester.pumpAndSettle();
 
+    expect(find.text('Откладываю решение'), findsNothing);
+    await tap(tester, 'Разобрать ситуацию');
     await tap(tester, 'Откладываю решение');
     expect(
       find.text('Какой конкретный факт изменил бы выбор?'),
@@ -95,6 +109,7 @@ void main() {
     await tester.pumpWidget(FieldApp(name: 'Поле зрения', store: store));
     await tester.pumpAndSettle();
 
+    await tap(tester, 'Разобрать ситуацию');
     await tap(tester, 'Откладываю разговор');
     await tap(tester, 'Ситуация небезопасна');
     expect(find.text('Если ситуация небезопасна'), findsOneWidget);
@@ -144,6 +159,9 @@ void main() {
     for (final tab in ['Сейчас', 'Практики', 'Тесты', 'Моё']) {
       expect(find.text(tab).hitTestable(), findsOneWidget);
     }
+    await tester.ensureVisible(find.text('Разобрать ситуацию'));
+    await tester.pumpAndSettle();
+    await tap(tester, 'Разобрать ситуацию');
     final decision = find.text('Откладываю решение');
     await tester.scrollUntilVisible(decision, 120);
     await tester.ensureVisible(decision);
