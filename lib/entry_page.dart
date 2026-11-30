@@ -26,9 +26,9 @@ Widget entryPage(DraftStore store, Draft? entry, String exitLabel) {
       exitLabel: exitLabel,
     );
   }
-  final scale = Screener.values.where((s) => s.id == id).firstOrNull;
+  final scale = Screener.byId(id);
   final score = int.tryParse(entry.answer('score'));
-  if (scale != null && score != null && score >= 0 && score <= 6) {
+  if (scale != null && score != null && scale.acceptsScore(score)) {
     return ScreeningResult(
       store: store,
       scale: scale,

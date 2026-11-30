@@ -211,7 +211,7 @@ void main() {
 
     await tester.pumpAndSettle();
     expect(tester.getCenter(indicator), end);
-    expect(find.text('Как прошли последние две недели?'), findsOneWidget);
+    expect(find.text('Опросники'), findsOneWidget);
   });
 
   testWidgets('На iPhone панель ближе к нижней полосе жестов', (tester) async {

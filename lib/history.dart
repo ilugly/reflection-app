@@ -85,11 +85,9 @@ class _EntryHistoryState extends State<EntryHistory> {
 
   Widget _row(Draft entry) {
     final date = DateFormat.yMMMd('ru').format(entry.updatedAt.toLocal());
-    final scale = Screener.values
-        .where((s) => s.id == entry.activityId)
-        .firstOrNull;
+    final scale = Screener.byId(entry.activityId);
     final state = scale != null
-        ? '${scale.id} · ${entry.answer('score')}/6'
+        ? '${scale.id} · ${entry.answer('score')}/${scale.maxScore}'
         : entry.completed
         ? HistoryCopy.finished
         : HistoryCopy.draft;

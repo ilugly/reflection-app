@@ -7,9 +7,12 @@ import 'package:reflection_app/draft.dart';
 import 'package:reflection_app/main.dart';
 import 'package:reflection_app/practices.dart';
 import 'package:reflection_app/screeners.dart';
+import 'package:reflection_app/screening_pages.dart';
 
 import 'home_navigation_finders.dart';
 import 'memory_draft_store.dart';
+
+const _shortScales = [Screener.anxiety, Screener.mood];
 
 Future<void> tapLabel(WidgetTester tester, String label) async {
   final target = find.text(label);
@@ -33,34 +36,31 @@ Future<void> startApp(WidgetTester tester, MemoryDraftStore store) async {
 }
 
 void main() {
-  test(
-    'Обе шкалы требуют полных ответов и корректно считают все 16 вариантов',
-    () {
-      for (final scale in Screener.values) {
-        for (var a = 0; a < 4; a++) {
-          for (var b = 0; b < 4; b++) {
-            final score = scale.score([a, b]);
-            expect(score, a + b);
-            expect(
-              scale.interpretation(score).startsWith('По этой шкале'),
-              score >= 3,
-            );
-          }
-        }
-        for (final answers in [
-          <int>[],
-          [0],
-          [-1, 3],
-          [0, 4],
-          [0, 1, 1],
-        ]) {
-          expect(() => scale.score(answers), throwsArgumentError);
+  test('Обе короткие шкалы требуют полных ответов и корректно считают 16 вариантов', () {
+    for (final scale in _shortScales) {
+      for (var a = 0; a < 4; a++) {
+        for (var b = 0; b < 4; b++) {
+          final score = scale.score([a, b]);
+          expect(score, a + b);
+          expect(
+            scale.interpretation(score).startsWith('По этой шкале'),
+            score >= 3,
+          );
         }
       }
-    },
-  );
+      for (final answers in [
+        <int>[],
+        [0],
+        [-1, 3],
+        [0, 4],
+        [0, 1, 1],
+      ]) {
+        expect(() => scale.score(answers), throwsArgumentError);
+      }
+    }
+  });
 
-  for (final scale in Screener.values) {
+  for (final scale in _shortScales) {
     testWidgets(
       '${scale.id}: правка ответа, результат без записи и целевая подборка',
       (tester) async {
@@ -95,7 +95,7 @@ void main() {
         await tester.pumpAndSettle();
         await tester.binding.handlePopRoute();
         await tester.pumpAndSettle();
-        expect(find.text('Как прошли последние две недели?'), findsOneWidget);
+        expect(find.byType(ScreeningList), findsOneWidget);
         expect(
           tester
               .widget<NavigationBar>(find.byType(NavigationBar))
@@ -105,6 +105,100 @@ void main() {
       },
     );
   }
+
+  test('Полные шкалы используют свои диапазоны и пороги', () {
+    final gad = Screener.generalizedAnxiety;
+    expect(gad.score([0, 0, 0, 0, 0, 0, 0]), 0);
+    expect(gad.score([3, 3, 3, 3, 3, 3, 3]), 21);
+    final phq = Screener.depressiveSymptoms;
+    expect(phq.score([0, 0, 0, 0, 0, 0, 0, 0]), 0);
+    expect(phq.score([3, 3, 3, 3, 3, 3, 3, 3]), 24);
+    for (final scale in [gad, phq]) {
+      expect(scale.interpretation(9), contains('ниже скринингового порога'));
+      expect(scale.interpretation(10), startsWith('По этой шкале'));
+    }
+
+    final who = Screener.wellBeing;
+    expect(who.score([0, 0, 0, 0, 0]), 0);
+    expect(who.score([5, 5, 5, 5, 5]), 100);
+    expect(who.score([1, 2, 3, 3, 3]), 48);
+    expect(who.score([1, 2, 3, 3, 4]), 52);
+    expect(who.interpretation(48), contains('сниженное самочувствие'));
+    expect(who.interpretation(52), isNot(contains('сниженное самочувствие')));
+    expect(who.acceptsScore(50), isFalse);
+
+    final rses = Screener.selfEsteem;
+    expect(rses.score([0, 0, 3, 0, 3, 0, 0, 3, 3, 3]), 0);
+    expect(rses.score([3, 3, 0, 3, 0, 3, 3, 0, 0, 0]), 30);
+    expect(rses.score(List.filled(10, 3)), 15);
+
+    for (final scale in Screener.values) {
+      expect(() => scale.score([]), throwsArgumentError);
+      expect(
+        () => scale.score(
+          List.filled(scale.questions.length, scale.options.length),
+        ),
+        throwsArgumentError,
+      );
+      expect(scale.acceptsScore(scale.maxScore), isTrue);
+      expect(scale.acceptsScore(scale.maxScore + 1), isFalse);
+    }
+  });
+
+  testWidgets(
+    'Новые карточки и WHO-5 работают с крупным шрифтом, результат открывается из истории',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(320, 568);
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+      final store = MemoryDraftStore();
+      await store.write(
+        Draft.start(
+          'Самочувствие',
+          activityId: 'WHO-5',
+        ).withAnswer('score', '52').complete(),
+      );
+      await startApp(tester, store);
+      await tapHomeTab(tester, 'Тесты');
+      final semantics = tester.ensureSemantics();
+      try {
+        await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+      } finally {
+        semantics.dispose();
+      }
+      final scale = Screener.wellBeing;
+      await tapLabel(tester, scale.title);
+      expect(find.text('Вопрос 1 из 5'), findsOneWidget);
+      for (var index = 0; index < scale.questions.length; index++) {
+        await tapLabel(tester, 'Всё время');
+        await tapLabel(
+          tester,
+          index == scale.questions.length - 1 ? 'Узнать результат' : 'Далее',
+        );
+      }
+      expect(find.text('100 из 100 баллов'), findsOneWidget);
+      expect(find.textContaining('52/100'), findsOneWidget);
+      await tapLabel(tester, 'Сохранить балл на устройстве');
+      expect((await store.list()).first.answers, {
+        'situation': 'Самочувствие',
+        'score': '100',
+      });
+
+      await startApp(tester, store);
+      await tapHomeTab(tester, 'Моё');
+      await tapLabel(tester, HomeCopy.entries);
+      final savedResult = find.textContaining('WHO-5 · 100/100');
+      await tester.ensureVisible(savedResult);
+      await tester.tap(savedResult);
+      await tester.pumpAndSettle();
+      expect(find.text('100 из 100 баллов'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets(
     'Сбой и повтор сохранения балла, чтение из истории после перезапуска',
