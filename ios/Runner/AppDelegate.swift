@@ -11,6 +11,7 @@ import UserNotifications
     registerStorage("practice_plan", file: DraftFile(name: "program.v1"), messenger: messenger)
     registerStorage("emotions", file: DraftFile(name: "emotions.v1"), messenger: messenger)
     registerStorage("self_care", file: DraftFile(name: "self_care.v1"), messenger: messenger)
+    registerStorage("preferences", file: DraftFile(name: "preferences.v1"), messenger: messenger)
     registerReminders(messenger)
   }
 

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'emotion_pages.dart';
 import 'help_layout.dart';
+import 'home_preferences.dart';
 import 'self_care_pages.dart';
 import 'theme.dart';
 
@@ -16,7 +17,10 @@ class TodayPage extends StatelessWidget {
     required this.onHelp,
     required this.onWrite,
     required this.onSettings,
+    required this.onCatalog,
+    required this.modules,
     required this.writeLabel,
+    this.introduction,
     this.plan,
     this.followUp,
   });
@@ -26,6 +30,9 @@ class TodayPage extends StatelessWidget {
   final VoidCallback onHelp;
   final VoidCallback onWrite;
   final VoidCallback onSettings;
+  final VoidCallback onCatalog;
+  final List<HomeModule> modules;
+  final Widget? introduction;
   final String writeLabel;
   final Widget? plan;
   final Widget? followUp;
@@ -58,44 +65,37 @@ class TodayPage extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Material(
-                color: FieldColors.accentSurface,
-                shape: const RoundedRectangleBorder(
-                  borderRadius: BorderRadius.all(Radius.circular(16)),
-                  side: BorderSide(color: FieldColors.accentLine),
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: Column(
-                  children: [
-                    _QuickAction(
-                      label: emotionAddLabel,
-                      icon: Icons.mood_outlined,
-                      onTap: onEmotion,
-                    ),
-                    const Divider(
-                      height: 1,
-                      indent: 16,
-                      endIndent: 16,
-                      color: FieldColors.accentLine,
-                    ),
-                    _QuickAction(
-                      label: careAddLabel,
-                      icon: Icons.favorite_border_rounded,
-                      onTap: onCare,
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 8),
-              HelpLink(momentHelpTitle, null, onHelp),
-              if (plan case final card?) ...[const SizedBox(height: 8), card],
-              HelpLink(writeLabel, null, onWrite, showDivider: false),
-              ?followUp,
+              for (final module in modules)
+                ...[
+                  switch (module) {
+                    HomeModule.emotions => _quick(emotionAddLabel, Icons.mood_outlined, onEmotion),
+                    HomeModule.care => _quick(careAddLabel, Icons.favorite_border_rounded, onCare),
+                    HomeModule.help => HelpLink(momentHelpTitle, null, onHelp),
+                    HomeModule.plan => plan ?? const SizedBox.shrink(),
+                    HomeModule.journal => HelpLink(writeLabel, null, onWrite, showDivider: false),
+                    HomeModule.continuation => followUp ?? const SizedBox.shrink(),
+                    HomeModule.catalog => HelpLink('Каталог и избранное', null, onCatalog),
+                  },
+                  const SizedBox(height: 4),
+                ],
+              if (modules.isEmpty)
+                HelpLink('Настроить главный экран', 'Добавьте нужные инструменты', onSettings),
+              ?introduction,
             ],
           ),
         ),
       ),
     ],
+  );
+
+  Widget _quick(String label, IconData icon, VoidCallback onTap) => Material(
+    color: FieldColors.accentSurface,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.all(Radius.circular(16)),
+      side: BorderSide(color: FieldColors.accentLine),
+    ),
+    clipBehavior: Clip.antiAlias,
+    child: _QuickAction(label: label, icon: icon, onTap: onTap),
   );
 }
 

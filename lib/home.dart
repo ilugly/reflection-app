@@ -15,6 +15,8 @@ import 'focus_scenario_pages.dart';
 import 'focus_scenarios.dart';
 import 'help_layout.dart';
 import 'history.dart';
+import 'home_preferences.dart';
+import 'personalization_page.dart';
 import 'journal_history.dart';
 import 'moment_help_page.dart';
 import 'practice_calendar_page.dart';
@@ -29,6 +31,8 @@ import 'self_care_pages.dart';
 import 'self_care_store.dart';
 import 'theme.dart';
 import 'today_page.dart';
+import 'tool_catalog.dart';
+import 'support.dart';
 import 'weekly_journal_count.dart';
 
 enum _HomeTab { today, practices, journal, progress }
@@ -68,6 +72,10 @@ class _QuietFieldHomeState extends State<QuietFieldHome> {
   );
   static const _reminders = PracticeReminders();
   bool _planReadFailed = false;
+  static const _preferencesStore = HomePreferencesStore();
+  HomePreferences _preferences = HomePreferences();
+  bool _preferencesAvailable = false;
+  bool _preferencesFailed = false;
   bool _marking = false;
   final _calendarDate = ValueNotifier(planDate(DateTime.now()));
   Timer? _midnight;
@@ -78,6 +86,7 @@ class _QuietFieldHomeState extends State<QuietFieldHome> {
     super.initState();
     unawaited(_read());
     unawaited(_readProgram());
+    unawaited(_readPreferences());
     _lifecycle = AppLifecycleListener(
       onResume: () {
         _watchMidnight();
@@ -398,6 +407,103 @@ class _QuietFieldHomeState extends State<QuietFieldHome> {
     }
   }
 
+  Future<void> _readPreferences() async {
+    try {
+      final preferences = await _preferencesStore.read();
+      if (mounted) setState(() {
+        _preferences = preferences;
+        _preferencesAvailable = true;
+        _preferencesFailed = false;
+      });
+    } on MissingPluginException {
+      // Widget tests and platforms without the native channel use defaults.
+    } catch (_) {
+      if (mounted) setState(() => _preferencesFailed = true);
+    }
+  }
+
+  Future<void> _savePreferences(HomePreferences layout) async {
+    await _preferencesStore.saveLayout(layout);
+    if (mounted) setState(() => _preferences = layout.copyWith(
+      configured: true,
+      favorites: _preferences.favorites,
+    ));
+  }
+
+  void _personalize() {
+    unawaited(_open(PersonalizationPage(
+      initial: _preferences,
+      onSave: _savePreferences,
+    )));
+  }
+
+  Future<void> _dismissIntroduction() async {
+    try {
+      await _savePreferences(_preferences);
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Не удалось сохранить настройки.')),
+      );
+    }
+  }
+
+  Widget _catalog() => ToolCatalogPage(
+    tools: catalogTools(widget.store, _planActivity),
+    favorites: _preferences.favorites,
+    onFavorite: (id, enabled) async {
+      await _preferencesStore.setFavorite(id, enabled);
+      if (mounted) setState(() => _preferences = _preferences.copyWith(
+        favorites: enabled
+            ? {..._preferences.favorites, id}
+            : _preferences.favorites.where((item) => item != id),
+      ));
+    },
+  );
+
+  Widget _settings() => HelpPage(
+    title: settingsTitle,
+    children: [
+      const HelpHeading('Настройки'),
+      HelpLink('Интересы и главный экран', 'Выберите нужные инструменты',
+        () {
+          openHelpPage(context, PersonalizationPage(
+            initial: _preferences,
+            onSave: _savePreferences,
+          ));
+        },
+      ),
+      if (_preferencesFailed)
+        HelpLink('Не удалось прочитать настройки', EditorCopy.retry,
+          () => unawaited(_readPreferences())),
+      HelpLink(careGoalTitle, 'Забота о себе',
+        () => openHelpPage(context, CareSettings(store: widget.careStore))),
+      HelpLink('Напоминание личного плана', 'Управляется в календаре',
+        () {
+          if (_program?.active != null) {
+            final program = _program!;
+            openHelpPage(context, PracticeCalendarPage(
+              initial: program,
+              onUpdate: _updateProgram,
+              reminders: _reminders,
+              calendarDate: _calendarDate,
+            ));
+          } else {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Сначала создайте личный план в разделе «Прогресс».')),
+            );
+          }
+        }),
+      const SizedBox(height: 16),
+      const Text('Конфиденциальность', style: TextStyle(fontSize: 20)),
+      const SizedBox(height: 8),
+      const Text('Записи и настройки хранятся на устройстве. Регистрация и интернет не нужны. При удалении приложения или потере устройства записи могут быть утрачены: резервного копирования пока нет.'),
+      const SizedBox(height: 16),
+      const Text('О приложении', style: TextStyle(fontSize: 20)),
+      const Text('Поле зрения — инструменты рефлексии и самопомощи для взрослых. Не заменяет профессиональную помощь.'),
+      const SupportLink(),
+    ],
+  );
+
   void _readProgress() {
     final entries = _history.read();
     setState(() {
@@ -464,20 +570,18 @@ class _QuietFieldHomeState extends State<QuietFieldHome> {
         MomentHelpPage(store: widget.store, openActivityPlan: _planActivity),
       ),
       onWrite: () => _open(entryPage(widget.store, null, EditorCopy.back)),
-      onSettings: () => _open(
-        HelpPage(
-          title: settingsTitle,
-          children: [
-            HelpLink(
-              careGoalTitle,
-              'Забота о себе',
-              () =>
-                  openHelpPage(context, CareSettings(store: widget.careStore)),
-              showDivider: false,
-            ),
-          ],
-        ),
-      ),
+      onSettings: () => _open(_settings()),
+      onCatalog: () => _open(_catalog()),
+      modules: _preferences.visible,
+      introduction: _preferencesAvailable && !_preferences.configured
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                HelpLink('Настроить под себя', 'Выберите интересы и блоки главной', _personalize),
+                TextButton(onPressed: _dismissIntroduction, child: const Text('Не сейчас')),
+              ],
+            )
+          : null,
       writeLabel: HomeCopy.write,
       plan: _todayPlan(),
       followUp: pending == null
@@ -570,6 +674,8 @@ class _QuietFieldHomeState extends State<QuietFieldHome> {
 
   List<Widget> _practices() => [
     const HelpHeading('Практики КПТ'),
+    HelpLink('Каталог и избранное', 'Поиск по упражнениям и сценариям',
+      () => _open(_catalog())),
     for (final concern in Concern.values)
       HelpLink(
         concern.label,
@@ -586,6 +692,8 @@ class _QuietFieldHomeState extends State<QuietFieldHome> {
       ),
       showDivider: false,
     ),
+    HelpLink(momentHelpTitle, 'Подобрать действие по ситуации',
+      () => _open(MomentHelpPage(store: widget.store, openActivityPlan: _planActivity))),
   ];
 
   List<Widget> _journal() => [
