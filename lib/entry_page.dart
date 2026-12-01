@@ -4,19 +4,34 @@ import 'conversation_review.dart';
 import 'draft.dart';
 import 'draft_store.dart';
 import 'editor.dart';
+import 'focus_scenario_pages.dart';
+import 'focus_scenarios.dart';
 import 'help_layout.dart';
 import 'practice_library.dart';
 import 'practices.dart';
 import 'screeners.dart';
 import 'screening_pages.dart';
 
-Widget entryPage(DraftStore store, Draft? entry, String exitLabel) {
+Widget entryPage(
+  DraftStore store,
+  Draft? entry,
+  String exitLabel, {
+  OpenActivityPlan? openActivityPlan,
+}) {
   final id = entry?.activityId;
   if (entry == null || id == null) {
     return ThoughtEditor(store: store, draft: entry, exitLabel: exitLabel);
   }
   if (id == ConversationReview.activityId) {
     return ConversationReview(store: store, entry: entry);
+  }
+  if (scenarioIdOf(entry) case final scenario?) {
+    return FocusScenarioPage(
+      store: store,
+      id: scenario,
+      entry: entry,
+      openActivityPlan: openActivityPlan,
+    );
   }
   final practice = practiceById(id);
   if (practice != null) {

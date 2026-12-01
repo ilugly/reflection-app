@@ -6,15 +6,18 @@ import 'copy.dart';
 import 'draft.dart';
 import 'draft_store.dart';
 import 'entry_page.dart';
+import 'focus_scenario_pages.dart';
+import 'focus_scenarios.dart';
 import 'history_copy.dart';
 import 'history_error.dart';
 import 'screeners.dart';
 import 'theme.dart';
 
 class EntryHistory extends StatefulWidget {
-  const EntryHistory({super.key, required this.store});
+  const EntryHistory({super.key, required this.store, this.openActivityPlan});
 
   final DraftStore store;
+  final OpenActivityPlan? openActivityPlan;
 
   @override
   State<EntryHistory> createState() => _EntryHistoryState();
@@ -37,7 +40,12 @@ class _EntryHistoryState extends State<EntryHistory> {
     await Navigator.push<void>(
       context,
       MaterialPageRoute(
-        builder: (_) => entryPage(widget.store, entry, HomeCopy.entries),
+        builder: (_) => entryPage(
+          widget.store,
+          entry,
+          HomeCopy.entries,
+          openActivityPlan: widget.openActivityPlan,
+        ),
       ),
     );
     if (!mounted) return;
@@ -95,6 +103,7 @@ class _EntryHistoryState extends State<EntryHistory> {
         entry.answer(ConversationReview.observedKey).isEmpty
             ? 'Добавить итог разговора'
             : 'Итог разговора',
+      _ when awaitsScenarioResult(entry) => 'Добавить итог практики',
       _ => entry.completed ? HistoryCopy.finished : HistoryCopy.draft,
     };
     return ListTile(

@@ -9,6 +9,8 @@ import 'draft.dart';
 import 'draft_store.dart';
 import 'entry_page.dart';
 import 'focus_pages.dart';
+import 'focus_scenario_pages.dart';
+import 'focus_scenarios.dart';
 import 'focus_topics.dart';
 import 'help_layout.dart';
 import 'history.dart';
@@ -44,6 +46,9 @@ class _QuietFieldHomeState extends State<QuietFieldHome> {
   _HomeTab _tab = _HomeTab.now;
   bool _showSituations = false;
   Draft? _draft;
+  Draft? _pendingResult;
+  bool _pauseReady = false;
+  bool _activityPlanOpen = false;
   bool _loading = true;
   bool _readFailed = false;
   bool _routeOpen = false;
@@ -64,6 +69,7 @@ class _QuietFieldHomeState extends State<QuietFieldHome> {
       onResume: () {
         _watchMidnight();
         if (!_routeOpen && !_marking) unawaited(_readProgram());
+        if (!_routeOpen && !_loading) unawaited(_read());
       },
     );
   }
@@ -159,35 +165,144 @@ class _QuietFieldHomeState extends State<QuietFieldHome> {
           onSkip: active == null
               ? () => _updateProgram((program) => program.dismiss())
               : null,
-          onSave: (topic, goal, step, shortStep, schedule, tried) {
-            final today = DateTime.now();
-            return _updateProgram((program) {
-              final current = program.active;
-              final sameStep =
-                  current != null &&
-                  current.topic == topic &&
-                  current.goal == goal &&
-                  current.step == step;
-              final plan = sameStep
-                  ? current.reschedule(schedule, today)
-                  : PracticePlan(
-                      id: (current?.id ?? 0) + 1,
-                      topic: topic,
-                      goal: goal,
-                      step: step,
-                      shortStep: shortStep,
-                      startsOn: planDate(today),
-                      schedule: schedule,
-                    );
-              final updated = program.withPlan(plan);
-              return tried
-                  ? updated.complete(plan.id, today, firstTry: true)
-                  : updated;
-            });
-          },
+          onSave: (topic, goal, step, shortStep, schedule, tried) =>
+              _updateProgram(
+                (program) => _applyPlan(
+                  program,
+                  topic,
+                  goal,
+                  step,
+                  shortStep,
+                  schedule,
+                  tried,
+                ),
+              ),
         ),
       ),
     );
+  }
+
+  bool _isSamePlan(
+    PracticePlan? plan,
+    PlanTopic topic,
+    String goal,
+    String step,
+  ) =>
+      plan != null &&
+      plan.topic == topic &&
+      plan.goal == goal &&
+      plan.step == step;
+
+  PracticeProgram _applyPlan(
+    PracticeProgram program,
+    PlanTopic topic,
+    String goal,
+    String step,
+    String shortStep,
+    PracticeSchedule schedule,
+    bool tried,
+  ) {
+    final today = DateTime.now();
+    final current = program.active;
+    final plan = current != null && _isSamePlan(current, topic, goal, step)
+        ? current.reschedule(schedule, today)
+        : PracticePlan(
+            id: (current?.id ?? 0) + 1,
+            topic: topic,
+            goal: goal,
+            step: step,
+            shortStep: shortStep,
+            startsOn: planDate(today),
+            schedule: schedule,
+          );
+    final updated = program.withPlan(plan);
+    return tried ? updated.complete(plan.id, today, firstTry: true) : updated;
+  }
+
+  Future<void> _planActivity(BuildContext source, String activity) async {
+    if (_activityPlanOpen) return;
+    _activityPlanOpen = true;
+    try {
+      final current = (await widget.planStore.read()).active;
+      if (!mounted || !source.mounted) return;
+      const goal = 'Повторить занятие';
+      if (current != null &&
+          !_isSamePlan(current, PlanTopic.mood, goal, activity)) {
+        final confirmed = await showDialog<bool>(
+          context: source,
+          builder: (context) => AlertDialog(
+            scrollable: true,
+            title: const Text('Заменить текущий план?'),
+            content: const Text(
+              'При сохранении нового занятия расписание, переносы, паузы и напоминание прежнего плана сбросятся.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('Оставить текущий'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('Настроить новый'),
+              ),
+            ],
+          ),
+        );
+        if (confirmed != true || !source.mounted || !mounted) return;
+      }
+      var saved = false;
+      await Navigator.of(source).push<void>(
+        MaterialPageRoute(
+          builder: (_) => PracticeSchedulePage(
+            planStep: activity,
+            onSave: (schedule) async {
+              await _updateProgram((program) {
+                if (program.active?.id != current?.id) {
+                  // A failed platform response can arrive after the write.
+                  if (program.active?.id == (current?.id ?? 0) + 1 &&
+                      _isSamePlan(
+                        program.active,
+                        PlanTopic.mood,
+                        goal,
+                        activity,
+                      )) {
+                    return program;
+                  }
+                  throw StateError('The active plan changed.');
+                }
+                return _applyPlan(
+                  program,
+                  PlanTopic.mood,
+                  goal,
+                  activity,
+                  'Подготовиться к занятию или уделить ему одну минуту.',
+                  schedule,
+                  false,
+                );
+              });
+              saved = true;
+            },
+          ),
+        ),
+      );
+      if (saved && source.mounted) {
+        ScaffoldMessenger.of(source).showSnackBar(
+          const SnackBar(content: Text('Занятие сохранено в личном плане.')),
+        );
+      }
+    } catch (_) {
+      if (source.mounted) {
+        ScaffoldMessenger.of(source).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Не удалось открыть личный план. Попробуйте ещё раз.',
+            ),
+          ),
+        );
+      }
+    } finally {
+      _activityPlanOpen = false;
+    }
   }
 
   void _editSchedule(PracticePlan plan) {
@@ -242,8 +357,24 @@ class _QuietFieldHomeState extends State<QuietFieldHome> {
       _readFailed = false;
     });
     try {
-      final draft = await widget.store.read();
-      if (mounted) setState(() => _draft = draft);
+      final entries = await widget.store.list();
+      if (mounted) {
+        setState(() {
+          _draft = entries.where((entry) => !entry.completed).firstOrNull;
+          _pendingResult = entries.where(awaitsScenarioResult).firstOrNull;
+          _pauseReady = entries.any(
+            (entry) =>
+                scenarioIdOf(entry) == ScenarioId.pause &&
+                entry.completed &&
+                [
+                  'phrase',
+                  'own_phrase',
+                  'moment',
+                  'signal',
+                ].any((key) => entry.answer(key).isNotEmpty),
+          );
+        });
+      }
     } catch (_) {
       if (mounted) setState(() => _readFailed = true);
     } finally {
@@ -338,12 +469,34 @@ class _QuietFieldHomeState extends State<QuietFieldHome> {
                     const SizedBox(height: 6),
                   ] else
                     const HelpHeading(HomeCopy.question),
+                  if (_pendingResult case final pending?
+                      when !_loading && !_readFailed) ...[
+                    HelpLink(
+                      'Добавить итог',
+                      pending.situation,
+                      () => _open(
+                        FocusScenarioPage(
+                          store: widget.store,
+                          id: scenarioIdOf(pending)!,
+                          entry: pending,
+                          startWithResult: true,
+                        ),
+                      ),
+                      accented: true,
+                    ),
+                    const SizedBox(height: 8),
+                  ],
                   if (!showToday && !_showSituations) ...[
                     FocusTopicGrid(
                       topics: focusTopics.take(4),
                       maxArtHeight: bounds.maxHeight < 620 ? 64 : 128,
-                      onSelect: (topic) =>
-                          _open(FocusDetail(store: widget.store, topic: topic)),
+                      onSelect: (topic) => _open(
+                        FocusDetail(
+                          store: widget.store,
+                          topic: topic,
+                          openActivityPlan: _planActivity,
+                        ),
+                      ),
                     ),
                     const SizedBox(height: 8),
                   ],
@@ -389,6 +542,8 @@ class _QuietFieldHomeState extends State<QuietFieldHome> {
                             inset: 16,
                             accented: true,
                           ),
+                        if (_pauseReady && !_loading && !_readFailed)
+                          _pauseLink(),
                         Semantics(
                           expanded: _showSituations,
                           child: ListTile(
@@ -429,9 +584,8 @@ class _QuietFieldHomeState extends State<QuietFieldHome> {
                                   ),
                                   inset: 16,
                                   accented: true,
-                                  showDivider:
-                                      situation != Situation.values.last,
                                 ),
+                              if (!_pauseReady) _pauseLink(showDivider: false),
                             ],
                           ),
                       ],
@@ -455,10 +609,21 @@ class _QuietFieldHomeState extends State<QuietFieldHome> {
     },
   );
 
+  Widget _pauseLink({bool showDivider = true}) => HelpLink(
+    'Раздражён сейчас',
+    'Открыть фразу для паузы',
+    () => _open(FocusPausePage(store: widget.store)),
+    inset: 16,
+    accented: true,
+    showDivider: showDivider,
+  );
+
   Widget _focusChoices() => LayoutBuilder(
     builder: (context, bounds) {
       final more = OutlinedButton.icon(
-        onPressed: () => _open(FocusCatalog(store: widget.store)),
+        onPressed: () => _open(
+          FocusCatalog(store: widget.store, openActivityPlan: _planActivity),
+        ),
         style: OutlinedButton.styleFrom(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
         ),
@@ -466,7 +631,9 @@ class _QuietFieldHomeState extends State<QuietFieldHome> {
         label: const Text('Ещё темы'),
       );
       final survey = FilledButton.icon(
-        onPressed: () => _open(FocusSurvey(store: widget.store)),
+        onPressed: () => _open(
+          FocusSurvey(store: widget.store, openActivityPlan: _planActivity),
+        ),
         style: FilledButton.styleFrom(
           backgroundColor: FieldColors.accentSurface,
           foregroundColor: FieldColors.accent,
@@ -566,6 +733,14 @@ class _QuietFieldHomeState extends State<QuietFieldHome> {
             .method,
         () => _open(PracticeLibrary(store: widget.store, concern: concern)),
       ),
+    HelpLink(
+      'Практики по темам',
+      'Выбрать сценарий для своей ситуации',
+      () => _open(
+        FocusCatalog(store: widget.store, openActivityPlan: _planActivity),
+      ),
+      showDivider: false,
+    ),
   ];
 
   List<Widget> _personal() => [
@@ -585,7 +760,14 @@ class _QuietFieldHomeState extends State<QuietFieldHome> {
       HelpLink(
         _draft!.activityId == null ? HomeCopy.resume : 'Продолжить практику',
         _draft!.activityId == null ? 'Незавершённая запись' : _draft!.situation,
-        () => _open(entryPage(widget.store, _draft, 'В раздел «Моё»')),
+        () => _open(
+          entryPage(
+            widget.store,
+            _draft,
+            'В раздел «Моё»',
+            openActivityPlan: _planActivity,
+          ),
+        ),
       ),
     const SizedBox(height: 16),
     FilledButton(
@@ -596,7 +778,9 @@ class _QuietFieldHomeState extends State<QuietFieldHome> {
     HelpLink(
       HomeCopy.entries,
       'Записи, практики и сохранённые баллы',
-      () => _open(EntryHistory(store: widget.store)),
+      () => _open(
+        EntryHistory(store: widget.store, openActivityPlan: _planActivity),
+      ),
       showDivider: false,
     ),
     const SizedBox(height: 20),

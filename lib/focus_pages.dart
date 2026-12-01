@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'draft_store.dart';
 import 'focus_poster.dart';
+import 'focus_scenario_pages.dart';
+import 'focus_scenarios.dart';
 import 'focus_topics.dart';
 import 'help_layout.dart';
 import 'practice_library.dart';
@@ -9,8 +11,9 @@ import 'practices.dart';
 import 'theme.dart';
 
 class FocusCatalog extends StatelessWidget {
-  const FocusCatalog({super.key, required this.store});
+  const FocusCatalog({super.key, required this.store, this.openActivityPlan});
   final DraftStore store;
+  final OpenActivityPlan? openActivityPlan;
 
   @override
   Widget build(BuildContext context) => HelpPage(
@@ -19,8 +22,14 @@ class FocusCatalog extends StatelessWidget {
       const HelpHeading('Что вас беспокоит?'),
       FocusTopicGrid(
         topics: focusTopics,
-        onSelect: (topic) =>
-            openHelpPage(context, FocusDetail(store: store, topic: topic)),
+        onSelect: (topic) => openHelpPage(
+          context,
+          FocusDetail(
+            store: store,
+            topic: topic,
+            openActivityPlan: openActivityPlan,
+          ),
+        ),
       ),
     ],
   );
@@ -66,9 +75,15 @@ class FocusTopicGrid extends StatelessWidget {
 }
 
 class FocusSurvey extends StatelessWidget {
-  const FocusSurvey({super.key, required this.store, this.group});
+  const FocusSurvey({
+    super.key,
+    required this.store,
+    this.group,
+    this.openActivityPlan,
+  });
   final DraftStore store;
   final FocusGroup? group;
+  final OpenActivityPlan? openActivityPlan;
 
   static const _groupIcons = {
     FocusGroup.thoughts: Icons.psychology_outlined,
@@ -125,7 +140,11 @@ class FocusSurvey extends StatelessWidget {
                   leading: Icon(_groupIcons[option], color: FieldColors.accent),
                   onTap: () => openHelpPage(
                     context,
-                    FocusSurvey(store: store, group: option),
+                    FocusSurvey(
+                      store: store,
+                      group: option,
+                      openActivityPlan: openActivityPlan,
+                    ),
                   ),
                 )
             else
@@ -135,7 +154,11 @@ class FocusSurvey extends StatelessWidget {
                   leading: FocusArtwork(topic.illustration),
                   onTap: () => openHelpPage(
                     context,
-                    FocusDetail(store: store, topic: topic),
+                    FocusDetail(
+                      store: store,
+                      topic: topic,
+                      openActivityPlan: openActivityPlan,
+                    ),
                   ),
                 ),
           ],
@@ -144,7 +167,10 @@ class FocusSurvey extends StatelessWidget {
         Align(
           alignment: AlignmentDirectional.centerStart,
           child: TextButton(
-            onPressed: () => openHelpPage(context, FocusCatalog(store: store)),
+            onPressed: () => openHelpPage(
+              context,
+              FocusCatalog(store: store, openActivityPlan: openActivityPlan),
+            ),
             child: const Text('Посмотреть все темы'),
           ),
         ),
@@ -212,48 +238,73 @@ class _SurveyChoice extends StatelessWidget {
 }
 
 class FocusDetail extends StatelessWidget {
-  const FocusDetail({super.key, required this.store, required this.topic});
+  const FocusDetail({
+    super.key,
+    required this.store,
+    required this.topic,
+    this.openActivityPlan,
+  });
+
   final DraftStore store;
   final FocusTopic topic;
+  final OpenActivityPlan? openActivityPlan;
 
-  @override
-  Widget build(BuildContext context) {
-    final practice = practiceById(topic.practiceId)!;
-    return HelpPage(
-      title: 'Работа с темой',
-      children: [
-        FocusPoster(topic.title, topic.illustration),
-        const SizedBox(height: 16),
-        Text(
-          topic.description,
-          style: const TextStyle(fontSize: 17, height: 1.4),
+  Widget _choice(BuildContext context, FocusChoice choice) {
+    final scenario = choice.scenario;
+    if (scenario == null) {
+      final practice = practiceById(choice.practiceId)!;
+      return HelpLink(
+        choice.label,
+        practice.title,
+        () => openHelpPage(
+          context,
+          PracticeDetail(store: store, practice: practice),
         ),
-        for (final section in [
-          ('Что попробовать сейчас', topic.action),
-          ('После первого шага', topic.followUp),
-        ]) ...[
-          const SizedBox(height: 20),
-          Text(
-            section.$1,
-            style: const TextStyle(
-              color: FieldColors.accent,
-              fontSize: 19,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(section.$2, style: const TextStyle(fontSize: 16, height: 1.4)),
-        ],
-        const SizedBox(height: 20),
-        HelpLink(
-          practice.title,
-          'Пошаговая практика',
-          () => openHelpPage(
-            context,
-            PracticeDetail(store: store, practice: practice),
-          ),
-        ),
-      ],
+      );
+    }
+    return HelpLink(
+      choice.label,
+      choice.immediate
+          ? 'Открыть фразу для паузы'
+          : focusScenarios[scenario]!.title,
+      () => openHelpPage(
+        context,
+        choice.immediate
+            ? FocusPausePage(store: store)
+            : FocusScenarioPage(
+                store: store,
+                id: scenario,
+                openActivityPlan: openActivityPlan,
+              ),
+      ),
+      accented: true,
     );
   }
+
+  @override
+  Widget build(BuildContext context) => HelpPage(
+    title: 'Работа с темой',
+    children: [
+      FocusPoster(topic.title, topic.illustration, maxArtHeight: 128),
+      const SizedBox(height: 12),
+      Text(
+        topic.description,
+        style: const TextStyle(fontSize: 16, height: 1.4),
+      ),
+      const SizedBox(height: 20),
+      Semantics(
+        header: true,
+        child: Text(
+          topic.question,
+          style: const TextStyle(
+            fontSize: 21,
+            height: 1.25,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
+      const SizedBox(height: 4),
+      for (final choice in topic.choices) _choice(context, choice),
+    ],
+  );
 }

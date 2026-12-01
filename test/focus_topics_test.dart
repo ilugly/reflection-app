@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:reflection_app/copy.dart';
 import 'package:reflection_app/focus_poster.dart';
+import 'package:reflection_app/focus_scenarios.dart';
 import 'package:reflection_app/focus_topics.dart';
 import 'package:reflection_app/main.dart';
 import 'package:reflection_app/practices.dart';
@@ -26,9 +27,20 @@ void main() {
       expect(options.length, greaterThan(1));
       expect(options.map((t) => t.signal).toSet(), hasLength(options.length));
     }
+    final scenarios = <ScenarioId>{};
     for (final topic in focusTopics) {
-      expect(practiceById(topic.practiceId), isNotNull);
+      expect(topic.choices, hasLength(inInclusiveRange(2, 3)));
+      for (final choice in topic.choices) {
+        if (choice.scenario case final id?) {
+          expect(focusScenarios[id], isNotNull);
+          scenarios.add(id);
+        } else {
+          expect(practiceById(choice.practiceId), isNotNull);
+        }
+      }
     }
+    expect(scenarios, unorderedEquals(ScenarioId.values));
+    expect(scenarios, hasLength(13));
   });
 
   testWidgets('У каждой темы есть оба слоя иллюстрации', (tester) async {
@@ -235,10 +247,20 @@ void main() {
         expect(find.text(topic.title), findsOneWidget);
         expect(find.byType(FocusArtwork), findsOneWidget);
         expect(await store.list(), isEmpty);
-        final practice = practiceById(topic.practiceId)!;
-        await choose(practice.title);
-        await choose('Начать практику');
-        expect(find.text(practice.steps.first.question), findsOneWidget);
+        final choice = topic.choices.firstWhere(
+          (choice) => choice.scenario != null && !choice.immediate,
+        );
+        await choose(choice.label);
+        final scenario = focusScenarios[choice.scenario]!;
+        expect(find.text('Практика'), findsOneWidget);
+        expect(find.text(scenario.title), findsOneWidget);
+        final heading = find.text(scenario.stages.first.title);
+        await tester.scrollUntilVisible(
+          heading,
+          140,
+          scrollable: find.byType(Scrollable).first,
+        );
+        expect(heading, findsOneWidget);
         expect(tester.takeException(), isNull);
       },
     );

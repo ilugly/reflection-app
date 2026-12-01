@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'conversation_review.dart';
 import 'draft_store.dart';
+import 'focus_scenario_pages.dart';
+import 'focus_scenarios.dart';
 import 'help_layout.dart';
 import 'practice_library.dart';
 import 'practices.dart';
@@ -280,6 +282,18 @@ class _SituationStepPageState extends State<_SituationStepPage> {
     if (saved == true && mounted) Navigator.of(context).pop(true);
   }
 
+  ScenarioId? get _scenarioForStep => switch (widget.situation) {
+    Situation.decision when widget.step == Situation.decision._steps[1] =>
+      ScenarioId.decision,
+    Situation.conversation
+        when widget.step == Situation.conversation._steps[1] ||
+            widget.step == Situation.conversation._steps[2] =>
+      ScenarioId.rehearsal,
+    Situation.loopingThoughts => ScenarioId.rumination,
+    Situation.drained => ScenarioId.energy,
+    _ => null,
+  };
+
   @override
   Widget build(BuildContext context) {
     final practice = practiceById(widget.situation.practiceId)!;
@@ -332,6 +346,23 @@ class _SituationStepPageState extends State<_SituationStepPage> {
             ),
           ),
         const SizedBox(height: 8),
+        if (_scenarioForStep case final id?)
+          HelpLink(
+            focusScenarios[id]!.title,
+            null,
+            () => openHelpPage(
+              context,
+              FocusScenarioPage(
+                store: widget.store,
+                id: id,
+                rehearsalType: widget.situation == Situation.conversation
+                    ? widget.step.choice == 'Попросить'
+                          ? 'request'
+                          : 'refuse'
+                    : null,
+              ),
+            ),
+          ),
         if (widget.situation == Situation.conversation)
           HelpLink(
             'Записать ожидание и итог',

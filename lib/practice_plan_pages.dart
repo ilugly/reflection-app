@@ -278,6 +278,7 @@ class PracticeSchedulePage extends StatefulWidget {
     super.key,
     required this.onSave,
     this.initial,
+    this.planStep,
     this.onBack,
     this.onSkip,
     this.skipLabel = 'Пропустить',
@@ -286,6 +287,7 @@ class PracticeSchedulePage extends StatefulWidget {
   });
 
   final PracticeSchedule? initial;
+  final String? planStep;
   final Future<void> Function(PracticeSchedule) onSave;
   final VoidCallback? onBack;
   final VoidCallback? onSkip;
@@ -358,6 +360,10 @@ class _PracticeSchedulePageState extends State<PracticeSchedulePage> {
         title: 'Личный план',
         children: [
           const HelpHeading('Когда повторять шаг?'),
+          if (widget.planStep case final step?) ...[
+            Text(step, style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 12),
+          ],
           if (widget.initial != null)
             const Text('Новое расписание начнёт действовать завтра.'),
           RadioGroup<PlanRhythm>(
