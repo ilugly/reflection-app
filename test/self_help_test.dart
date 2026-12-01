@@ -13,6 +13,7 @@ import 'home_navigation_finders.dart';
 import 'memory_draft_store.dart';
 
 const _shortScales = [Screener.anxiety, Screener.mood];
+const _fullScales = [Screener.depression, Screener.generalizedAnxiety];
 
 Future<void> tapLabel(WidgetTester tester, String label) async {
   final target = find.text(label);
@@ -60,7 +61,7 @@ void main() {
     }
   });
 
-  for (final scale in _shortScales) {
+  for (final scale in _fullScales) {
     testWidgets(
       '${scale.id}: правка ответа, результат без записи и целевая подборка',
       (tester) async {
@@ -78,8 +79,15 @@ void main() {
         await tapLabel(tester, 'Более недели');
         await tapLabel(tester, 'Далее');
         await tapLabel(tester, 'Несколько дней');
+        for (var index = 2; index < scale.questions.length; index++) {
+          await tapLabel(tester, 'Далее');
+          await tapLabel(tester, 'Ни разу');
+        }
+        if (scale == Screener.depression) {
+          await tapLabel(tester, 'Далее');
+        }
         await tapLabel(tester, 'Узнать результат');
-        expect(find.text('3 из 6 баллов'), findsOneWidget);
+        expect(find.text('3 из ${scale.maxScore} баллов'), findsOneWidget);
         expect(await store.list(), isEmpty);
         await tapLabel(tester, 'Посмотреть подходящие практики');
         expect(find.text(scale.concern.label), findsOneWidget);
@@ -110,10 +118,20 @@ void main() {
     final gad = Screener.generalizedAnxiety;
     expect(gad.score([0, 0, 0, 0, 0, 0, 0]), 0);
     expect(gad.score([3, 3, 3, 3, 3, 3, 3]), 21);
-    final phq = Screener.depressiveSymptoms;
-    expect(phq.score([0, 0, 0, 0, 0, 0, 0, 0]), 0);
-    expect(phq.score([3, 3, 3, 3, 3, 3, 3, 3]), 24);
+    final phq = Screener.depression;
+    expect(phq.score(List.filled(9, 0)), 0);
+    expect(phq.score(List.filled(9, 3)), 27);
+    expect(phq.severity(19), 'Умеренно выраженные симптомы');
+    expect(phq.severity(20), 'Выраженные симптомы');
+    expect(gad.severity(21), 'Выраженные симптомы');
+    expect(Screener.byId('PHQ-8')!.maxScore, 24);
     for (final scale in [gad, phq]) {
+      expect(scale.severity(4), 'Минимальные симптомы');
+      expect(scale.severity(5), 'Лёгкие симптомы');
+      expect(scale.severity(9), 'Лёгкие симптомы');
+      expect(scale.severity(10), 'Умеренные симптомы');
+      expect(scale.severity(14), 'Умеренные симптомы');
+      expect(scale.severity(15), isNot('Умеренные симптомы'));
       expect(scale.interpretation(9), contains('ниже скринингового порога'));
       expect(scale.interpretation(10), startsWith('По этой шкале'));
     }
@@ -201,16 +219,138 @@ void main() {
   );
 
   testWidgets(
+    'В конце каталога видна ссылка на помощь, короткие шкалы скрыты',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(320, 568);
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+      await startApp(tester, MemoryDraftStore());
+      await tapHomeTab(tester, 'Тесты');
+      for (final label in [
+        'PHQ-9 · 9 вопросов',
+        'GAD-7 · 7 вопросов',
+        'WHO-5 · 5 вопросов',
+        'RSES · 10 вопросов',
+      ]) {
+        final card = find.text(label);
+        await tester.scrollUntilVisible(card, 150);
+        expect(card, findsOneWidget);
+        expect(find.text('PHQ-2 · 2 вопроса'), findsNothing);
+        expect(find.text('GAD-2 · 2 вопроса'), findsNothing);
+        expect(find.text('PHQ-8 · 8 вопросов'), findsNothing);
+      }
+
+      const support = 'Если помощь нужна сейчас';
+      await tester.scrollUntilVisible(find.text(support), 150);
+      await tester.pumpAndSettle();
+      expect(
+        tester.getBottomLeft(find.text(support)).dy,
+        lessThan(tester.getTopLeft(find.byType(NavigationBar)).dy),
+      );
+      await tapLabel(tester, support);
+      expect(find.text('Нужна помощь'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'PHQ-9 использует девятый ответ для помощи и сохраняет только итог',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(320, 568);
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+      final store = MemoryDraftStore();
+      await store.write(
+        Draft.start(
+          'Депрессивные симптомы',
+          activityId: 'PHQ-8',
+        ).withAnswer('score', '24').complete(),
+      );
+
+      const supportPrompt = 'как можно скорее обсудите их со специалистом';
+      final scale = Screener.depression;
+      for (final endorsedItem in [0, 8]) {
+        await startApp(tester, store);
+        await tapHomeTab(tester, 'Тесты');
+        await tapLabel(tester, scale.title);
+        for (var index = 0; index < scale.questions.length; index++) {
+          await tapLabel(
+            tester,
+            index == endorsedItem ? 'Несколько дней' : 'Ни разу',
+          );
+          await tapLabel(tester, 'Далее');
+        }
+
+        final needsSupport = endorsedItem == 8;
+        final prompt = find.textContaining(supportPrompt);
+        expect(prompt, needsSupport ? findsOneWidget : findsNothing);
+        if (needsSupport) {
+          await tapLabel(tester, 'Если помощь нужна сейчас');
+          expect(find.text('Нужна помощь'), findsOneWidget);
+          await tester.binding.handlePopRoute();
+          await tester.pumpAndSettle();
+          await tapLabel(tester, 'Очень трудно');
+        }
+
+        await tapLabel(tester, 'Узнать результат');
+        expect(prompt, needsSupport ? findsOneWidget : findsNothing);
+        final score = find.text('1 из 27 баллов');
+        await tester.scrollUntilVisible(score, 150);
+        await tester.pumpAndSettle();
+        expect(score, findsOneWidget);
+        expect(find.text('Минимальные симптомы'), findsOneWidget);
+        expect(find.textContaining('24/27'), findsNothing);
+        expect(
+          find.text('Трудности в повседневной жизни · очень трудно'),
+          needsSupport ? findsOneWidget : findsNothing,
+        );
+        await tapLabel(tester, 'Сохранить балл на устройстве');
+        final entry = (await store.list()).first;
+        expect(entry.activityId, 'PHQ-9');
+        expect(entry.answers, {'situation': scale.title, 'score': '1'});
+      }
+
+      await startApp(tester, store);
+      await tapHomeTab(tester, 'Моё');
+      await tapLabel(tester, HomeCopy.entries);
+      final saved = find.textContaining('PHQ-9 · 1/27');
+      expect(saved, findsNWidgets(2));
+      await tester.tap(saved.first);
+      await tester.pumpAndSettle();
+      expect(find.text('1 из 27 баллов'), findsOneWidget);
+      expect(find.textContaining(supportPrompt), findsNothing);
+      expect(
+        find.textContaining('Трудности в повседневной жизни'),
+        findsNothing,
+      );
+      await tapLabel(tester, 'Если помощь нужна сейчас');
+      expect(find.text('Нужна помощь'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
     'Сбой и повтор сохранения балла, чтение из истории после перезапуска',
     (tester) async {
       final store = MemoryDraftStore();
       await startApp(tester, store);
       await tapHomeTab(tester, 'Тесты');
-      await tapLabel(tester, 'Тревога');
-      await tapLabel(tester, 'Ни разу');
-      await tapLabel(tester, 'Далее');
-      await tapLabel(tester, 'Несколько дней');
-      await tapLabel(tester, 'Узнать результат');
+      final scale = Screener.generalizedAnxiety;
+      await tapLabel(tester, scale.title);
+      for (var index = 0; index < scale.questions.length; index++) {
+        await tapLabel(tester, index == 0 ? 'Несколько дней' : 'Ни разу');
+        await tapLabel(
+          tester,
+          index == scale.questions.length - 1 ? 'Узнать результат' : 'Далее',
+        );
+      }
       const save = 'Сохранить балл на устройстве';
       final failedWrite = store.nextWrite = Completer<void>();
       await tapLabel(tester, save);
@@ -219,14 +359,14 @@ void main() {
       expect(find.textContaining('Не удалось сохранить балл'), findsOneWidget);
       await tapLabel(tester, save);
       final record = (await store.list()).single;
-      expect(record.answers, {'situation': 'Тревога', 'score': '1'});
+      expect(record.answers, {'situation': scale.title, 'score': '1'});
       final restored = Draft.fromJson(record.toJson());
-      expect(restored.activityId, 'GAD-2');
+      expect(restored.activityId, 'GAD-7');
       await startApp(tester, store);
       await tapHomeTab(tester, 'Моё');
       await tapLabel(tester, HomeCopy.entries);
-      await tapLabel(tester, 'Тревога');
-      expect(find.text('1 из 6 баллов'), findsOneWidget);
+      await tapLabel(tester, scale.title);
+      expect(find.text('1 из 21 баллов'), findsOneWidget);
       expect(find.text(save), findsNothing);
     },
   );
@@ -313,6 +453,7 @@ void main() {
         sample('GAD-2', 5, 1),
         sample('PHQ-2', 4, 2),
         sample('PHQ-2', 6, 3),
+        sample('PHQ-8', 24, 4),
       ]) {
         await store.write(entry);
       }
@@ -324,6 +465,14 @@ void main() {
       expect(find.textContaining('2/6'), findsOneWidget);
       expect(find.textContaining('5/6'), findsNothing);
       expect(find.textContaining('6/6'), findsNothing);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      await tapLabel(tester, 'PHQ-8 · 4');
+      expect(find.text('24 из 24 баллов'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      await tapLabel(tester, 'GAD-2 · 1');
+      expect(find.text('5 из 6 баллов'), findsOneWidget);
     },
   );
   testWidgets(
@@ -338,13 +487,17 @@ void main() {
       final handle = tester.ensureSemantics();
       await startApp(tester, MemoryDraftStore());
       await tapHomeTab(tester, 'Тесты');
-      await tapLabel(tester, 'Тревога');
+      final scale = Screener.generalizedAnxiety;
+      await tapLabel(tester, scale.title);
       await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
-      await tapLabel(tester, 'Почти каждый день');
-      await tapLabel(tester, 'Далее');
-      await tapLabel(tester, 'Почти каждый день');
-      await tapLabel(tester, 'Узнать результат');
-      expect(find.text('6 из 6 баллов'), findsOneWidget);
+      for (var index = 0; index < scale.questions.length; index++) {
+        await tapLabel(tester, 'Почти каждый день');
+        await tapLabel(
+          tester,
+          index == scale.questions.length - 1 ? 'Узнать результат' : 'Далее',
+        );
+      }
+      expect(find.text('21 из 21 баллов'), findsOneWidget);
       await tapLabel(tester, 'Посмотреть подходящие практики');
       expect(find.text(Concern.worry.label), findsOneWidget);
       handle.dispose();

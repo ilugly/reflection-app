@@ -27,17 +27,14 @@ class SupportPage extends StatelessWidget {
   );
 }
 
-class SupportInfo extends StatelessWidget {
-  const SupportInfo({super.key});
+class SupportLink extends StatelessWidget {
+  const SupportLink({super.key});
+
   @override
-  Widget build(BuildContext context) => const ExpansionTile(
-    tilePadding: EdgeInsets.zero,
-    title: Text('Если помощь нужна сейчас'),
-    children: [
-      Padding(
-        padding: EdgeInsets.only(bottom: 12),
-        child: Text(_urgentSupport),
-      ),
-    ],
+  Widget build(BuildContext context) => HelpLink(
+    'Если помощь нужна сейчас',
+    null,
+    () => openHelpPage(context, const SupportPage()),
+    showDivider: false,
   );
 }

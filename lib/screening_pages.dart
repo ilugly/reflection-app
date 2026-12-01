@@ -19,7 +19,9 @@ const _mutedText = TextStyle(color: FieldColors.muted, height: 1.35);
 extension on Screener {
   IconData get icon => switch (this) {
     Screener.anxiety || Screener.generalizedAnxiety => Icons.waves_rounded,
-    Screener.mood || Screener.depressiveSymptoms => Icons.cloud_outlined,
+    Screener.mood ||
+    Screener.depressiveSymptoms ||
+    Screener.depression => Icons.cloud_outlined,
     Screener.wellBeing => Icons.wb_sunny_outlined,
     Screener.selfEsteem => Icons.person_outline_rounded,
   };
@@ -36,18 +38,13 @@ class ScreeningList extends StatelessWidget {
     children: [
       const HelpHeading('Опросники'),
       const Text(
-        'Шкалы для взрослых, чтобы оценить своё состояние.',
+        'Шкалы для взрослых. Результат можно обсудить со специалистом.',
         style: _mutedText,
       ),
       for (final (label, scales) in const [
         (
           'Тревога и настроение',
-          [
-            Screener.anxiety,
-            Screener.mood,
-            Screener.generalizedAnxiety,
-            Screener.depressiveSymptoms,
-          ],
+          [Screener.depression, Screener.generalizedAnxiety],
         ),
         (
           'Самочувствие и самооценка',
@@ -78,7 +75,7 @@ class ScreeningList extends StatelessWidget {
         'Ответы исчезают при выходе из опросника. Итоговый балл можно сохранить на устройстве.',
         style: _mutedText,
       ),
-      const SupportInfo(),
+      const SupportLink(),
     ],
   );
 }
@@ -160,113 +157,159 @@ class ScreeningForm extends StatefulWidget {
 }
 
 class _ScreeningFormState extends State<ScreeningForm> {
+  static const _impactQuestion =
+      'Если Вы положительно ответили на какие-нибудь пункты, то оцените, насколько трудно Вам было работать, заниматься домашними делами или общаться с людьми из-за этих проблем?';
+  static const _impactOptions = [
+    'Совсем не трудно',
+    'Немного трудно',
+    'Очень трудно',
+    'Чрезвычайно трудно',
+  ];
+
   int _step = 0;
   late final _answers = List<int?>.filled(widget.scale.questions.length, null);
+  int? _impactAnswer;
+
+  bool get _isImpactStep => _step == _answers.length;
+  bool get _asksAboutImpact =>
+      widget.scale == Screener.depression &&
+      _answers.any((answer) => (answer ?? 0) > 0);
+  bool get _needsSupport =>
+      widget.scale == Screener.depression && (_answers.last ?? 0) > 0;
+  bool get _isLastQuestion => _step == _answers.length - 1;
+
   void _next() {
-    if (_answers[_step] == null) return;
-    if (_step + 1 < _answers.length) {
-      setState(() => _step++);
-    } else {
-      final score = widget.scale.score(_answers.cast<int>());
-      Navigator.of(context).pushReplacement<void, void>(
-        MaterialPageRoute(
-          builder: (_) => ScreeningResult(
-            store: widget.store,
-            scale: widget.scale,
-            score: score,
-          ),
-        ),
-      );
+    if (!_isImpactStep) {
+      if (_answers[_step] == null) return;
+      if (!_isLastQuestion || _asksAboutImpact) {
+        setState(() => _step++);
+        return;
+      }
     }
+
+    final impact = _impactAnswer;
+    final result = ScreeningResult(
+      store: widget.store,
+      scale: widget.scale,
+      score: widget.scale.score(_answers.cast<int>()),
+      needsSupport: _needsSupport,
+      impact: _isImpactStep && impact != null ? _impactOptions[impact] : null,
+    );
+    Navigator.of(context)
+        .pushReplacement<void, void>(MaterialPageRoute(builder: (_) => result));
   }
 
   @override
-  Widget build(BuildContext context) => HelpPage(
-    title: widget.scale.id,
-    pageKey: ValueKey(_step),
-    footer: FilledButton(
-      onPressed: _answers[_step] == null ? null : _next,
-      child: Text(
-        _step == _answers.length - 1 ? 'Узнать результат' : 'Далее',
-        textAlign: TextAlign.center,
-      ),
-    ),
-    children: [
-      Semantics(
-        liveRegion: true,
+  Widget build(BuildContext context) {
+    final answer = _isImpactStep ? _impactAnswer : _answers[_step];
+    final options = _isImpactStep ? _impactOptions : widget.scale.options;
+    final showsResult = _isImpactStep || (_isLastQuestion && !_asksAboutImpact);
+
+    return HelpPage(
+      title: widget.scale.id,
+      pageKey: ValueKey(_step),
+      footer: FilledButton(
+        onPressed: _isImpactStep || answer != null ? _next : null,
         child: Text(
-          'Вопрос ${_step + 1} из ${_answers.length}',
-          style: _mutedText,
+          showsResult ? 'Узнать результат' : 'Далее',
+          textAlign: TextAlign.center,
         ),
       ),
-      const SizedBox(height: 10),
-      ExcludeSemantics(
-        child: LinearProgressIndicator(
-          value: (_step + 1) / _answers.length,
-          minHeight: 4,
-          borderRadius: BorderRadius.circular(2),
-          color: FieldColors.accent,
-          backgroundColor: FieldColors.line,
-        ),
-      ),
-      const SizedBox(height: 16),
-      _ScreeningPanel(
-        children: [
-          Text(widget.scale.instruction, style: _mutedText),
-          const SizedBox(height: 8),
+      children: [
+        if (_isImpactStep) ...[
+          if (_needsSupport) ...[
+            const _PhqSupport(),
+            const SizedBox(height: 16),
+          ],
+          const Text('Дополнительный вопрос · по желанию', style: _mutedText),
+        ] else ...[
           Semantics(
-            header: true,
+            liveRegion: true,
             child: Text(
-              widget.scale.questions[_step],
-              style: const TextStyle(
-                fontSize: 21,
-                height: 1.25,
-                fontWeight: FontWeight.w500,
-              ),
+              'Вопрос ${_step + 1} из ${_answers.length}',
+              style: _mutedText,
+            ),
+          ),
+          const SizedBox(height: 10),
+          ExcludeSemantics(
+            child: LinearProgressIndicator(
+              value: (_step + 1) / _answers.length,
+              minHeight: 4,
+              borderRadius: BorderRadius.circular(2),
+              color: FieldColors.accent,
+              backgroundColor: FieldColors.line,
             ),
           ),
         ],
-      ),
-      const SizedBox(height: 12),
-      RadioGroup<int>(
-        groupValue: _answers[_step],
-        onChanged: (value) => setState(() => _answers[_step] = value),
-        child: Column(
+        const SizedBox(height: 16),
+        _ScreeningPanel(
           children: [
-            for (final (index, option) in widget.scale.options.indexed)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Material(
-                  color: _answers[_step] == index
-                      ? FieldColors.accentSurface
-                      : FieldColors.surface,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    side: BorderSide(
-                      color: _answers[_step] == index
-                          ? FieldColors.accent
-                          : FieldColors.line,
-                    ),
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: RadioListTile<int>(
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 8),
-                    activeColor: FieldColors.accent,
-                    title: Text(option),
-                    value: index,
-                  ),
+            if (!_isImpactStep) ...[
+              Text(widget.scale.instruction, style: _mutedText),
+              const SizedBox(height: 8),
+            ],
+            Semantics(
+              header: true,
+              child: Text(
+                _isImpactStep ? _impactQuestion : widget.scale.questions[_step],
+                style: const TextStyle(
+                  fontSize: 21,
+                  height: 1.25,
+                  fontWeight: FontWeight.w500,
                 ),
               ),
+            ),
           ],
         ),
-      ),
-      if (_step > 0)
-        TextButton(
-          onPressed: () => setState(() => _step--),
-          child: const Text('Предыдущий вопрос', textAlign: TextAlign.center),
+        const SizedBox(height: 12),
+        RadioGroup<int>(
+          groupValue: answer,
+          onChanged: (value) => setState(() {
+            if (_isImpactStep) {
+              _impactAnswer = value;
+            } else {
+              // Any change to the symptoms can change the impact they have.
+              if (_answers[_step] != value) _impactAnswer = null;
+              _answers[_step] = value;
+            }
+          }),
+          child: Column(
+            children: [
+              for (final (index, option) in options.indexed)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Material(
+                    color: answer == index
+                        ? FieldColors.accentSurface
+                        : FieldColors.surface,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      side: BorderSide(
+                        color: answer == index
+                            ? FieldColors.accent
+                            : FieldColors.line,
+                      ),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: RadioListTile<int>(
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+                      activeColor: FieldColors.accent,
+                      title: Text(option),
+                      value: index,
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
-    ],
-  );
+        if (_step > 0)
+          TextButton(
+            onPressed: () => setState(() => _step--),
+            child: const Text('Предыдущий вопрос', textAlign: TextAlign.center),
+          ),
+      ],
+    );
+  }
 }
 
 class ScreeningResult extends StatefulWidget {
@@ -276,11 +319,15 @@ class ScreeningResult extends StatefulWidget {
     required this.scale,
     required this.score,
     this.savedEntry,
+    this.needsSupport = false,
+    this.impact,
   });
   final DraftStore store;
   final Screener scale;
   final int score;
   final Draft? savedEntry;
+  final bool needsSupport;
+  final String? impact;
   @override
   State<ScreeningResult> createState() => _ScreeningResultState();
 }
@@ -337,11 +384,31 @@ class _ScreeningResultState extends State<ScreeningResult> {
   Widget build(BuildContext context) => HelpPage(
     title: 'Результат',
     children: [
+      if (widget.needsSupport) ...[
+        const _PhqSupport(),
+        const SizedBox(height: 16),
+      ],
       _ScreeningPanel(
         children: [
           Text('${widget.scale.id} · ${widget.scale.title}', style: _mutedText),
           const SizedBox(height: 8),
           HelpHeading('${widget.score} из ${widget.scale.maxScore} баллов'),
+          if (widget.scale.severity(widget.score) case final severity?)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Text(
+                severity,
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+            ),
+          if (widget.impact case final impact?)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Text(
+                'Трудности в повседневной жизни · ${impact.toLowerCase()}',
+                style: _mutedText,
+              ),
+            ),
           FutureBuilder<Draft?>(
             future: _previous,
             builder: (context, snapshot) {
@@ -403,21 +470,43 @@ class _ScreeningResultState extends State<ScreeningResult> {
           liveRegion: true,
           child: const Text('Не удалось сохранить балл. Попробуйте ещё раз.'),
         ),
-      const SupportInfo(),
-      ExpansionTile(
-        tilePadding: EdgeInsets.zero,
-        title: const Text('Об опроснике'),
-        expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(widget.scale.sourceNote),
-          const SizedBox(height: 8),
-          SelectableText(widget.scale.source),
-          if (widget.scale.study case final study?) ...[
-            const SizedBox(height: 8),
-            SelectableText(study),
-          ],
-        ],
+      if (!widget.needsSupport) const SupportLink(),
+      HelpLink(
+        'Об опроснике',
+        null,
+        () => openHelpPage(
+          context,
+          HelpPage(
+            title: widget.scale.id,
+            children: [
+              const HelpHeading('Об опроснике'),
+              Text(widget.scale.sourceNote),
+              const SizedBox(height: 8),
+              SelectableText(widget.scale.source),
+              if (widget.scale.study case final study?) ...[
+                const SizedBox(height: 8),
+                SelectableText(study),
+              ],
+            ],
+          ),
+        ),
+        showDivider: false,
       ),
+    ],
+  );
+}
+
+class _PhqSupport extends StatelessWidget {
+  const _PhqSupport();
+
+  @override
+  Widget build(BuildContext context) => const _ScreeningPanel(
+    children: [
+      Text(
+        'Если вас посещали мысли о смерти или самоповреждении, как можно скорее обсудите их со специалистом.',
+        style: TextStyle(fontSize: 16, height: 1.4),
+      ),
+      SupportLink(),
     ],
   );
 }
