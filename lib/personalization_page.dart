@@ -57,6 +57,21 @@ class _PersonalizationPageState extends State<PersonalizationPage> {
     canPop: !_busy,
     child: HelpPage(
       title: 'Персонализация',
+      footer: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (_failed)
+            Semantics(
+              liveRegion: true,
+              child: const Text('Не удалось сохранить настройки. Попробуйте ещё раз.'),
+            ),
+          FilledButton(
+            onPressed: _busy ? null : _save,
+            child: Text(_busy ? 'Сохраняем…' : 'Сохранить настройки'),
+          ),
+        ],
+      ),
       children: [
         const HelpHeading('Что вам интересно?'),
         const Text('Выберите любые направления, затем нажмите «Подобрать блоки по интересам» или настройте их вручную. Все инструменты остаются доступными.'),
@@ -126,21 +141,6 @@ class _PersonalizationPageState extends State<PersonalizationPage> {
           child: const Text('Вернуть стандартный порядок и блоки'),
         ),
       ],
-      footer: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (_failed)
-            const Semantics(
-              liveRegion: true,
-              child: Text('Не удалось сохранить настройки. Попробуйте ещё раз.'),
-            ),
-          FilledButton(
-            onPressed: _busy ? null : _save,
-            child: Text(_busy ? 'Сохраняем…' : 'Сохранить настройки'),
-          ),
-        ],
-      ),
     ),
   );
 }

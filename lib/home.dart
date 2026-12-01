@@ -410,11 +410,13 @@ class _QuietFieldHomeState extends State<QuietFieldHome> {
   Future<void> _readPreferences() async {
     try {
       final preferences = await _preferencesStore.read();
-      if (mounted) setState(() {
-        _preferences = preferences;
-        _preferencesAvailable = true;
-        _preferencesFailed = false;
-      });
+      if (mounted) {
+        setState(() {
+          _preferences = preferences;
+          _preferencesAvailable = true;
+          _preferencesFailed = false;
+        });
+      }
     } on MissingPluginException {
       // Widget tests and platforms without the native channel use defaults.
     } catch (_) {
@@ -424,10 +426,14 @@ class _QuietFieldHomeState extends State<QuietFieldHome> {
 
   Future<void> _savePreferences(HomePreferences layout) async {
     await _preferencesStore.saveLayout(layout);
-    if (mounted) setState(() => _preferences = layout.copyWith(
-      configured: true,
-      favorites: _preferences.favorites,
-    ));
+    if (mounted) {
+      setState(() {
+        _preferences = layout.copyWith(
+          configured: true,
+          favorites: _preferences.favorites,
+        );
+      });
+    }
   }
 
   void _personalize() {
@@ -441,9 +447,11 @@ class _QuietFieldHomeState extends State<QuietFieldHome> {
     try {
       await _savePreferences(_preferences);
     } catch (_) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Не удалось сохранить настройки.')),
-      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Не удалось сохранить настройки.')),
+        );
+      }
     }
   }
 
@@ -452,11 +460,15 @@ class _QuietFieldHomeState extends State<QuietFieldHome> {
     favorites: _preferences.favorites,
     onFavorite: (id, enabled) async {
       await _preferencesStore.setFavorite(id, enabled);
-      if (mounted) setState(() => _preferences = _preferences.copyWith(
-        favorites: enabled
-            ? {..._preferences.favorites, id}
-            : _preferences.favorites.where((item) => item != id),
-      ));
+      if (mounted) {
+        setState(() {
+          _preferences = _preferences.copyWith(
+            favorites: enabled
+                ? {..._preferences.favorites, id}
+                : _preferences.favorites.where((item) => item != id),
+          );
+        });
+      }
     },
   );
 
