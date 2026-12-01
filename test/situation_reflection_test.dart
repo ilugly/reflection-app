@@ -8,6 +8,7 @@ import 'package:reflection_app/copy.dart';
 import 'package:reflection_app/draft.dart';
 import 'package:reflection_app/draft_store.dart';
 import 'package:reflection_app/main.dart';
+import 'package:reflection_app/moment_help_page.dart';
 
 import 'home_navigation_finders.dart';
 import 'memory_draft_store.dart';
@@ -41,7 +42,7 @@ void main() {
     final store = MemoryDraftStore();
     await tester.pumpWidget(FieldApp(name: 'Поле зрения', store: store));
     await tester.pumpAndSettle();
-    await _tap(tester, 'Разобрать ситуацию');
+    await _tap(tester, 'Помощь в моменте');
 
     const paths = [
       (
@@ -130,7 +131,7 @@ void main() {
     }
 
     await startApp();
-    await _tap(tester, 'Разобрать ситуацию');
+    await _tap(tester, 'Помощь в моменте');
     await _tap(tester, 'Откладываю разговор');
     await _tap(tester, 'Попросить');
     await _tap(tester, 'Записать ожидание и итог');
@@ -149,13 +150,13 @@ void main() {
     final firstAttempt = (await store.list()).first;
     expect(firstAttempt.activityId, ConversationReview.activityId);
     await _tap(tester, EditorCopy.retry);
-    expect(find.text(HomeCopy.question), findsOneWidget);
+    expect(find.byType(MomentHelpPage), findsOneWidget);
     expect(await store.list(), hasLength(2));
 
     await tester.pumpWidget(const SizedBox.shrink());
     await startApp();
     expect((await store.read())?.toJson(), journal.toJson());
-    await tapHomeTab(tester, 'Моё');
+    await tapHomeTab(tester, 'Дневник');
     await _tap(tester, HomeCopy.entries);
     expect(find.textContaining('Добавить итог разговора'), findsOneWidget);
     await _tap(tester, firstAttempt.situation);

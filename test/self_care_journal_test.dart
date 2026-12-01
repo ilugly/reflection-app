@@ -99,7 +99,7 @@ void main() {
     expect(tester.testTextInput.isVisible, isFalse);
     await tap('Сохранить');
 
-    await tapHomeTab(tester, 'Моё');
+    await tapHomeTab(tester, 'Дневник');
     await tap(careHistoryTitle);
     await tap(careAddLabel);
     await tap('Своя категория');
@@ -114,6 +114,9 @@ void main() {
     expect(find.text('Творчество'), findsNothing);
 
     await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await tapHomeTab(tester, 'Сегодня');
+    await tester.tap(find.byTooltip('Настройки'));
     await tester.pumpAndSettle();
     await tap(careGoalTitle);
     await tap('Показывать ориентир');

@@ -76,6 +76,7 @@ void main() {
     });
     const store = SecureDraftStore();
     await _launch(tester, store);
+    await openMomentHelp(tester);
     await _tap(tester, 'Ещё темы');
     await _tap(tester, 'Одиночество');
     await _tap(tester, 'Хочу понять, какого общения мне не хватает');
@@ -108,7 +109,7 @@ void main() {
     expect(result.answer('need'), 'together');
     expect(result.answer('step'), 'Позову друга на прогулку.');
     expect((await store.read())?.toJson(), legacy.toJson());
-    await tapHomeTab(tester, 'Моё');
+    await tapHomeTab(tester, 'Дневник');
     await _tap(tester, HomeCopy.entries);
     await _tap(tester, focusScenarios[ScenarioId.contact]!.title);
     expect(find.text('Изменить итог'), findsOneWidget);
@@ -118,6 +119,7 @@ void main() {
   testWidgets('В эксперименте прогноз виден рядом с итогом', (tester) async {
     final store = MemoryDraftStore();
     await _launch(tester, store);
+    await openMomentHelp(tester);
     await _tap(tester, 'Ещё темы');
     await _tap(tester, 'Самокритика');
     await _tap(tester, 'Не могу закончить дело, всё ещё его улучшаю');
@@ -140,7 +142,7 @@ void main() {
   ) async {
     final store = MemoryDraftStore();
     await _launch(tester, store);
-    await _tap(tester, 'Разобрать ситуацию');
+    await _tap(tester, 'Помощь в моменте');
     await _tap(tester, 'Раздражён сейчас');
     expect(find.text(pausePhrases.values.first), findsOneWidget);
     await _tap(tester, 'Хочу разобраться после');
@@ -151,6 +153,7 @@ void main() {
     await _tap(tester, 'Закрыть');
     expect(find.text('Давай вернёмся к этому после обеда.'), findsOneWidget);
     await _launch(tester, store);
+    await openMomentHelp(tester);
     await _tap(tester, 'Раздражён сейчас');
     expect(find.text('Давай вернёмся к этому после обеда.'), findsOneWidget);
     expect(find.text('Напрягаются плечи.'), findsOneWidget);
@@ -170,6 +173,7 @@ void main() {
       );
     }
     await _launch(tester, store);
+    await openMomentHelp(tester);
     await _tap(tester, 'Ещё темы');
     await _tap(tester, 'Самокритика');
     await _tap(tester, 'Помню промахи и обесцениваю свои усилия');
@@ -243,6 +247,7 @@ void main() {
     const planStore = SecurePracticePlanStore();
     await _launch(tester, store, planStore: planStore);
     expect(reminders.last, oldProgram.calendar.reminder!.toJson());
+    await openMomentHelp(tester);
     await _tap(tester, 'Ещё темы');
     await _tap(tester, 'Апатия');
     await _tap(tester, 'Хочу понять, что дают привычные дела');

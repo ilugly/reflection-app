@@ -5,6 +5,7 @@ import 'package:reflection_app/copy.dart';
 import 'package:reflection_app/draft.dart';
 import 'package:reflection_app/home.dart';
 import 'package:reflection_app/main.dart';
+import 'package:reflection_app/moment_help_page.dart';
 import 'package:reflection_app/practice_plan_store.dart';
 import 'package:reflection_app/theme.dart';
 
@@ -45,18 +46,20 @@ void main() {
           find.text(DateFormat.MMMMd('ru').format(DateTime.now())),
           findsNothing,
         );
-        expect(find.text(HomeCopy.question).hitTestable(), findsOneWidget);
+        expect(find.text('Отметить состояние').hitTestable(), findsOneWidget);
         for (final label in [
           hasDraft ? HomeCopy.resume : HomeCopy.write,
-          'Разобрать ситуацию',
-          'Нужна помощь',
+          'Помощь в моменте',
+          'Настройки',
         ]) {
-          final action = find.text(label);
+          final action = label == 'Настройки'
+              ? find.byTooltip(label)
+              : find.text(label);
           await tester.ensureVisible(action);
           await tester.pumpAndSettle();
           expect(action.hitTestable(), findsOneWidget);
         }
-        for (final tab in ['Сейчас', 'Практики', 'Тесты', 'Моё']) {
+        for (final tab in ['Сегодня', 'Практики', 'Дневник', 'Прогресс']) {
           expect(findHomeTab(tab).hitTestable(), findsOneWidget);
         }
       }
@@ -84,7 +87,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Откладываю решение'), findsNothing);
-    await tap(tester, 'Разобрать ситуацию');
+    await tap(tester, 'Помощь в моменте');
     await tap(tester, 'Откладываю решение');
     expect(find.text('Чего я жду, чтобы решиться?'), findsOneWidget);
     await tap(tester, 'Нужно уточнить');
@@ -93,7 +96,7 @@ void main() {
       findsOneWidget,
     );
     await tap(tester, 'Завершить');
-    expect(find.text(HomeCopy.question), findsOneWidget);
+    expect(find.byType(MomentHelpPage), findsOneWidget);
 
     await tester.ensureVisible(find.text('Откладываю разговор'));
     await tester.pumpAndSettle();
@@ -109,7 +112,7 @@ void main() {
     expect(find.text('Чего хочется от разговора?'), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(find.text(HomeCopy.question), findsOneWidget);
+    expect(find.byType(MomentHelpPage), findsOneWidget);
     expect(await store.list(), isEmpty);
   });
 
@@ -120,13 +123,13 @@ void main() {
     await tester.pumpWidget(FieldApp(name: 'Поле зрения', store: store));
     await tester.pumpAndSettle();
 
-    await tap(tester, 'Разобрать ситуацию');
+    await tap(tester, 'Помощь в моменте');
     await tap(tester, 'Откладываю разговор');
     await tap(tester, 'Ситуация небезопасна');
     expect(find.text('Если ситуация небезопасна'), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(find.text(HomeCopy.question), findsOneWidget);
+    expect(find.byType(MomentHelpPage), findsOneWidget);
     expect(await store.list(), isEmpty);
   });
 
@@ -152,7 +155,7 @@ void main() {
     );
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(find.text(HomeCopy.question), findsOneWidget);
+    expect(find.text('Отметить состояние'), findsOneWidget);
   });
 
   testWidgets('Выделение вкладки перемещается внутри панели на узком экране', (
@@ -167,13 +170,13 @@ void main() {
     await tester.pumpAndSettle();
 
     final indicator = find.byKey(const ValueKey('home-navigation-indicator'));
-    final homeTab = findHomeTab('Сейчас');
+    final homeTab = findHomeTab('Сегодня');
     expect(
       Theme.of(tester.element(homeTab)).splashFactory,
       NoSplash.splashFactory,
     );
     final start = tester.getCenter(homeTab);
-    final end = tester.getCenter(findHomeTab('Тесты'));
+    final end = tester.getCenter(findHomeTab('Прогресс'));
     expect(
       find.ancestor(
         of: indicator,
@@ -203,7 +206,7 @@ void main() {
     expect(tester.getCenter(indicator), start);
     expect(tester.getRect(find.byType(NavigationBar)).bottom, lessThan(616));
 
-    await tester.tap(findHomeTab('Тесты'));
+    await tester.tap(findHomeTab('Прогресс'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 110));
     expect(tester.getCenter(indicator).dx, greaterThan(start.dx));
@@ -256,21 +259,21 @@ void main() {
     final store = MemoryDraftStore();
     await tester.pumpWidget(FieldApp(name: 'Поле зрения', store: store));
     await tester.pumpAndSettle();
-    expect(find.text('Что вас беспокоит?').hitTestable(), findsOneWidget);
+    expect(find.text('Отметить состояние').hitTestable(), findsOneWidget);
     final bar = find.byType(NavigationBar);
     expect(
       tester.widget<NavigationBar>(bar).labelBehavior,
       NavigationDestinationLabelBehavior.alwaysHide,
     );
-    for (final tab in ['Сейчас', 'Практики', 'Тесты', 'Моё']) {
+    for (final tab in ['Сегодня', 'Практики', 'Дневник', 'Прогресс']) {
       final target = findHomeTab(tab).hitTestable();
       expect(target, findsOneWidget);
       expect(tester.getSize(target).shortestSide, greaterThanOrEqualTo(48));
-      expect(find.bySemanticsLabel(RegExp(tab)), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('$tab\n')), findsOneWidget);
     }
-    await tester.ensureVisible(find.text('Разобрать ситуацию'));
+    await tester.ensureVisible(find.text('Помощь в моменте'));
     await tester.pumpAndSettle();
-    await tap(tester, 'Разобрать ситуацию');
+    await tap(tester, 'Помощь в моменте');
     final decision = find.text('Откладываю решение');
     await tester.scrollUntilVisible(decision, 120);
     await tester.ensureVisible(decision);
@@ -294,6 +297,9 @@ void main() {
     expect(tester.getRect(finish).bottom, lessThan(380));
     await tap(tester, 'Завершить');
     tester.view.resetViewInsets();
+    await tester.pumpAndSettle();
+    expect(find.byType(MomentHelpPage), findsOneWidget);
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(
       tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,

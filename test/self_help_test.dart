@@ -67,7 +67,7 @@ void main() {
       (tester) async {
         final store = MemoryDraftStore();
         await startApp(tester, store);
-        await tapHomeTab(tester, 'Тесты');
+        await openQuestionnaires(tester);
         await tapLabel(tester, scale.title);
         expect(
           tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
@@ -104,11 +104,13 @@ void main() {
         await tester.binding.handlePopRoute();
         await tester.pumpAndSettle();
         expect(find.byType(ScreeningList), findsOneWidget);
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
         expect(
           tester
               .widget<NavigationBar>(find.byType(NavigationBar))
               .selectedIndex,
-          2,
+          3,
         );
       },
     );
@@ -181,7 +183,7 @@ void main() {
         ).withAnswer('score', '52').complete(),
       );
       await startApp(tester, store);
-      await tapHomeTab(tester, 'Тесты');
+      await openQuestionnaires(tester);
       final semantics = tester.ensureSemantics();
       try {
         await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
@@ -207,7 +209,7 @@ void main() {
       });
 
       await startApp(tester, store);
-      await tapHomeTab(tester, 'Моё');
+      await tapHomeTab(tester, 'Дневник');
       await tapLabel(tester, HomeCopy.entries);
       final savedResult = find.textContaining('WHO-5 · 100/100');
       await tester.ensureVisible(savedResult);
@@ -229,7 +231,7 @@ void main() {
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 
       await startApp(tester, MemoryDraftStore());
-      await tapHomeTab(tester, 'Тесты');
+      await openQuestionnaires(tester);
       for (final label in [
         'PHQ-9 · 9 вопросов',
         'GAD-7 · 7 вопросов',
@@ -247,10 +249,7 @@ void main() {
       const support = 'Если помощь нужна сейчас';
       await tester.scrollUntilVisible(find.text(support), 150);
       await tester.pumpAndSettle();
-      expect(
-        tester.getBottomLeft(find.text(support)).dy,
-        lessThan(tester.getTopLeft(find.byType(NavigationBar)).dy),
-      );
+      expect(find.text(support).hitTestable(), findsOneWidget);
       await tapLabel(tester, support);
       expect(find.text('Нужна помощь'), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -279,7 +278,7 @@ void main() {
       final scale = Screener.depression;
       for (final endorsedItem in [0, 8]) {
         await startApp(tester, store);
-        await tapHomeTab(tester, 'Тесты');
+        await openQuestionnaires(tester);
         await tapLabel(tester, scale.title);
         for (var index = 0; index < scale.questions.length; index++) {
           await tapLabel(
@@ -319,7 +318,7 @@ void main() {
       }
 
       await startApp(tester, store);
-      await tapHomeTab(tester, 'Моё');
+      await tapHomeTab(tester, 'Дневник');
       await tapLabel(tester, HomeCopy.entries);
       final saved = find.textContaining('PHQ-9 · 1/27');
       expect(saved, findsNWidgets(2));
@@ -341,7 +340,7 @@ void main() {
     (tester) async {
       final store = MemoryDraftStore();
       await startApp(tester, store);
-      await tapHomeTab(tester, 'Тесты');
+      await openQuestionnaires(tester);
       final scale = Screener.generalizedAnxiety;
       await tapLabel(tester, scale.title);
       for (var index = 0; index < scale.questions.length; index++) {
@@ -363,7 +362,7 @@ void main() {
       final restored = Draft.fromJson(record.toJson());
       expect(restored.activityId, 'GAD-7');
       await startApp(tester, store);
-      await tapHomeTab(tester, 'Моё');
+      await tapHomeTab(tester, 'Дневник');
       await tapLabel(tester, HomeCopy.entries);
       await tapLabel(tester, scale.title);
       expect(find.text('1 из 21 баллов'), findsOneWidget);
@@ -386,7 +385,7 @@ void main() {
       await tester.enterText(find.byType(EditableText), plan);
       await tester.pumpAndSettle();
       await startApp(tester, store);
-      await tapHomeTab(tester, 'Моё');
+      await tapHomeTab(tester, 'Дневник');
       await tapLabel(tester, 'Продолжить практику');
       expect(find.text(practice.steps[1].question), findsOneWidget);
       expect(find.text(plan), findsOneWidget);
@@ -458,7 +457,7 @@ void main() {
         await store.write(entry);
       }
       await startApp(tester, store);
-      await tapHomeTab(tester, 'Моё');
+      await tapHomeTab(tester, 'Дневник');
       await tapLabel(tester, HomeCopy.entries);
       await tapLabel(tester, 'PHQ-2 · 2');
       expect(find.text('4 из 6 баллов'), findsOneWidget);
@@ -486,7 +485,7 @@ void main() {
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       final handle = tester.ensureSemantics();
       await startApp(tester, MemoryDraftStore());
-      await tapHomeTab(tester, 'Тесты');
+      await openQuestionnaires(tester);
       final scale = Screener.generalizedAnxiety;
       await tapLabel(tester, scale.title);
       await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));

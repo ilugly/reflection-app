@@ -152,7 +152,7 @@ void main() {
 
     await tester.pumpWidget(const SizedBox.shrink());
     await start();
-    await tapHomeTab(tester, 'Моё');
+    await tapHomeTab(tester, 'Дневник');
     await tap(emotionHistoryTitle);
     await tap('Радость, Грусть');
     final original = (await const SecureEmotionStore().list()).single;

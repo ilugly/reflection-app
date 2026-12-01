@@ -13,9 +13,9 @@ import 'emotion_store.dart';
 import 'focus_pages.dart';
 import 'focus_scenario_pages.dart';
 import 'focus_scenarios.dart';
-import 'focus_topics.dart';
 import 'help_layout.dart';
 import 'history.dart';
+import 'moment_help_page.dart';
 import 'practice_calendar_page.dart';
 import 'practice_library.dart';
 import 'practice_plan.dart';
@@ -26,11 +26,10 @@ import 'practices.dart';
 import 'screening_pages.dart';
 import 'self_care_pages.dart';
 import 'self_care_store.dart';
-import 'situation.dart';
-import 'support.dart';
 import 'theme.dart';
+import 'today_page.dart';
 
-enum _HomeTab { now, practices, screening, personal }
+enum _HomeTab { today, practices, journal, progress }
 
 class QuietFieldHome extends StatefulWidget {
   const QuietFieldHome({
@@ -51,11 +50,9 @@ class QuietFieldHome extends StatefulWidget {
 }
 
 class _QuietFieldHomeState extends State<QuietFieldHome> {
-  _HomeTab _tab = _HomeTab.now;
-  bool _showSituations = false;
+  _HomeTab _tab = _HomeTab.today;
   Draft? _draft;
   Draft? _pendingResult;
-  bool _pauseReady = false;
   bool _activityPlanOpen = false;
   bool _loading = true;
   bool _readFailed = false;
@@ -370,17 +367,6 @@ class _QuietFieldHomeState extends State<QuietFieldHome> {
         setState(() {
           _draft = entries.where((entry) => !entry.completed).firstOrNull;
           _pendingResult = entries.where(awaitsScenarioResult).firstOrNull;
-          _pauseReady = entries.any(
-            (entry) =>
-                scenarioIdOf(entry) == ScenarioId.pause &&
-                entry.completed &&
-                [
-                  'phrase',
-                  'own_phrase',
-                  'moment',
-                  'signal',
-                ].any((key) => entry.answer(key).isNotEmpty),
-          );
         });
       }
     } catch (_) {
@@ -407,9 +393,9 @@ class _QuietFieldHomeState extends State<QuietFieldHome> {
   @override
   Widget build(BuildContext context) {
     return PopScope<void>(
-      canPop: _tab == _HomeTab.now,
+      canPop: _tab == _HomeTab.today,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && _tab != _HomeTab.now) _select(_HomeTab.now);
+        if (!didPop && _tab != _HomeTab.today) _select(_HomeTab.today);
       },
       child: AnnotatedRegion<SystemUiOverlayStyle>(
         value: SystemUiOverlayStyle.light.copyWith(
@@ -426,18 +412,17 @@ class _QuietFieldHomeState extends State<QuietFieldHome> {
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 600),
                 child: switch (_tab) {
-                  _HomeTab.now => _now(),
-                  _HomeTab.screening => ScreeningList(
-                    key: const PageStorageKey(_HomeTab.screening),
-                    store: widget.store,
-                    onOpen: _open,
-                  ),
-                  _HomeTab.practices || _HomeTab.personal => ListView(
+                  _HomeTab.today => _today(),
+                  _HomeTab.practices ||
+                  _HomeTab.journal ||
+                  _HomeTab.progress => ListView(
                     key: PageStorageKey(_tab),
                     padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
-                    children: _tab == _HomeTab.practices
-                        ? _practices()
-                        : _personal(),
+                    children: switch (_tab) {
+                      _HomeTab.practices => _practices(),
+                      _HomeTab.journal => _journal(),
+                      _ => _progress(),
+                    },
                   ),
                 },
               ),
@@ -448,296 +433,117 @@ class _QuietFieldHomeState extends State<QuietFieldHome> {
     );
   }
 
-  Widget _now() => LayoutBuilder(
-    builder: (context, bounds) {
-      final today = DateTime.now();
-      final plan = _planReadFailed ? null : _program?.active;
-      final completed = plan != null && _program!.completed(plan, today);
-      final showToday = plan != null && _program!.canStartOn(today);
-      const padding = EdgeInsets.fromLTRB(24, 20, 24, 8);
-      return SingleChildScrollView(
-        key: const PageStorageKey(_HomeTab.now),
-        padding: padding,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            minHeight: (bounds.maxHeight - padding.vertical).clamp(
-              0.0,
-              double.infinity,
-            ),
-          ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (showToday) ...[
-                    _todayCard(plan, today, completed),
-                    const SizedBox(height: 6),
-                  ] else
-                    const HelpHeading(HomeCopy.question),
-                  if (_pendingResult case final pending?
-                      when !_loading && !_readFailed) ...[
-                    HelpLink(
-                      'Добавить итог',
-                      pending.situation,
-                      () => _open(
-                        FocusScenarioPage(
-                          store: widget.store,
-                          id: scenarioIdOf(pending)!,
-                          entry: pending,
-                          startWithResult: true,
-                        ),
-                      ),
-                      accented: true,
-                    ),
-                    const SizedBox(height: 8),
-                  ],
-                  if (!showToday && !_showSituations) ...[
-                    FocusTopicGrid(
-                      topics: focusTopics.take(4),
-                      maxArtHeight: bounds.maxHeight < 620 ? 64 : 128,
-                      onSelect: (topic) => _open(
-                        FocusDetail(
-                          store: widget.store,
-                          topic: topic,
-                          openActivityPlan: _planActivity,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                  ],
-                  if (!showToday) _focusChoices(),
-                  const SizedBox(height: 16),
-                ],
-              ),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Material(
-                    color: FieldColors.accentSurface,
-                    clipBehavior: Clip.antiAlias,
-                    shape: const RoundedRectangleBorder(
-                      borderRadius: BorderRadius.all(Radius.circular(16)),
-                      side: BorderSide(color: FieldColors.accentLine),
-                    ),
-                    child: Column(
-                      children: [
-                        if (_loading)
-                          const Padding(
-                            padding: EdgeInsets.all(16),
-                            child: Text('Открываем черновик…'),
-                          )
-                        else if (_readFailed)
-                          HelpLink(
-                            HomeCopy.readError,
-                            EditorCopy.retry,
-                            _read,
-                            inset: 16,
-                          )
-                        else
-                          HelpLink(
-                            _draft == null
-                                ? HomeCopy.write
-                                : _draft!.activityId == null
-                                ? HomeCopy.resume
-                                : 'Продолжить практику',
-                            null,
-                            () => _open(
-                              entryPage(widget.store, _draft, EditorCopy.back),
-                            ),
-                            inset: 16,
-                            accented: true,
-                          ),
-                        if (_pauseReady && !_loading && !_readFailed)
-                          _pauseLink(),
-                        Semantics(
-                          expanded: _showSituations,
-                          child: ListTile(
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 8,
-                            ),
-                            title: const Text(
-                              'Разобрать ситуацию',
-                              style: TextStyle(
-                                fontSize: 17,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                            trailing: Icon(
-                              _showSituations
-                                  ? Icons.expand_less
-                                  : Icons.expand_more,
-                              color: FieldColors.accent,
-                            ),
-                            onTap: () => setState(
-                              () => _showSituations = !_showSituations,
-                            ),
-                          ),
-                        ),
-                        if (_showSituations)
-                          Column(
-                            children: [
-                              for (final situation in Situation.values)
-                                HelpLink(
-                                  situation.title,
-                                  null,
-                                  () => _open(
-                                    SituationPage(
-                                      store: widget.store,
-                                      situation: situation,
-                                    ),
-                                  ),
-                                  inset: 16,
-                                  accented: true,
-                                ),
-                              if (!_pauseReady) _pauseLink(showDivider: false),
-                            ],
-                          ),
-                      ],
-                    ),
-                  ),
-                  if (showToday) _focusChoices(),
-                  const SizedBox(height: 4),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: TextButton(
-                      onPressed: () => _open(const SupportPage()),
-                      child: const Text('Нужна помощь'),
-                    ),
-                  ),
-                  HelpLink(
-                    emotionAddLabel,
-                    null,
-                    () => _open(EmotionEditor(store: widget.emotionStore)),
-                  ),
-                  HelpLink(
-                    careAddLabel,
-                    null,
-                    () => _open(CareEditor(store: widget.careStore)),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      );
-    },
-  );
-
-  Widget _pauseLink({bool showDivider = true}) => HelpLink(
-    'Раздражён сейчас',
-    'Открыть фразу для паузы',
-    () => _open(FocusPausePage(store: widget.store)),
-    inset: 16,
-    accented: true,
-    showDivider: showDivider,
-  );
-
-  Widget _focusChoices() => LayoutBuilder(
-    builder: (context, bounds) {
-      final more = OutlinedButton.icon(
-        onPressed: () => _open(
-          FocusCatalog(store: widget.store, openActivityPlan: _planActivity),
-        ),
-        style: OutlinedButton.styleFrom(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-        ),
-        icon: const Icon(Icons.apps_rounded),
-        label: const Text('Ещё темы'),
-      );
-      final survey = FilledButton.icon(
-        onPressed: () => _open(
-          FocusSurvey(store: widget.store, openActivityPlan: _planActivity),
-        ),
-        style: FilledButton.styleFrom(
-          backgroundColor: FieldColors.accentSurface,
-          foregroundColor: FieldColors.accent,
-          minimumSize: const Size(0, 48),
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-          shape: const RoundedRectangleBorder(
-            borderRadius: BorderRadius.all(Radius.circular(12)),
-          ),
-          side: const BorderSide(color: FieldColors.accentLine),
-        ),
-        icon: const Icon(Icons.alt_route_rounded),
-        label: const Text('Пройти опрос'),
-      );
-      final sideBySide =
-          bounds.maxWidth >= 18 * MediaQuery.textScalerOf(context).scale(16);
-      return sideBySide
-          ? Row(
-              spacing: 8,
-              children: [
-                Expanded(child: more),
-                Expanded(child: survey),
-              ],
-            )
-          : Column(
-              spacing: 8,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [more, survey],
-            );
-    },
-  );
-
-  Widget _todayCard(PracticePlan plan, DateTime today, bool completed) {
-    final moment = plan.scheduleOn(today)?.moment ?? '';
-    return Card(
-      margin: EdgeInsets.zero,
-      color: FieldColors.surface,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+  Widget _today() {
+    final pending = _readFailed ? null : _pendingResult;
+    return TodayPage(
+      key: const PageStorageKey(_HomeTab.today),
+      onEmotion: () => _open(EmotionEditor(store: widget.emotionStore)),
+      onCare: () => _open(CareEditor(store: widget.careStore)),
+      onHelp: () => _open(
+        MomentHelpPage(store: widget.store, openActivityPlan: _planActivity),
+      ),
+      onWrite: () => _open(entryPage(widget.store, null, EditorCopy.back)),
+      onSettings: () => _open(
+        HelpPage(
+          title: settingsTitle,
           children: [
-            Semantics(
-              header: true,
-              child: Text('Сегодня', style: FieldType.heading),
+            HelpLink(
+              careGoalTitle,
+              'Забота о себе',
+              () =>
+                  openHelpPage(context, CareSettings(store: widget.careStore)),
+              showDivider: false,
             ),
-            if (moment.isNotEmpty) Text(moment),
-            Text(plan.step),
-            if (completed)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 12),
-                child: Text('Шаг выполнен'),
-              )
-            else
-              Wrap(
-                spacing: 8,
-                children: [
-                  FilledButton(
-                    onPressed: _marking
-                        ? null
-                        : () => _open(
-                            PracticePlanAttempt(
-                              step: plan.step,
-                              shortStep: plan.shortStep,
-                              onComplete: () => _updateProgram(
-                                (program) => program.complete(plan.id, today),
-                              ),
-                            ),
-                          ),
-                    child: const Text('Начать'),
-                  ),
-                  TextButton(
-                    onPressed: _marking ? null : () => _markToday(plan, today),
-                    child: const Text('Уже сделал'),
-                  ),
-                  if (_program!.day(today, today).planned)
-                    TextButton(
-                      onPressed: _marking
-                          ? null
-                          : () => _openCalendar(date: today),
-                      child: const Text('Перенести'),
-                    ),
-                ],
-              ),
           ],
         ),
       ),
+      writeLabel: HomeCopy.write,
+      plan: _todayPlan(),
+      followUp: pending == null
+          ? _draftLink(exitLabel: EditorCopy.back)
+          : HelpLink(
+              'Добавить итог',
+              pending.situation,
+              () => _open(
+                FocusScenarioPage(
+                  store: widget.store,
+                  id: scenarioIdOf(pending)!,
+                  entry: pending,
+                  startWithResult: true,
+                  openActivityPlan: _planActivity,
+                ),
+              ),
+              accented: true,
+            ),
+    );
+  }
+
+  Widget? _todayPlan() {
+    if (_planReadFailed) {
+      return HelpLink(
+        'Не удалось открыть личный план.',
+        EditorCopy.retry,
+        _readProgram,
+      );
+    }
+    final program = _program;
+    if (program == null) return null;
+    final plan = program.active;
+    if (plan == null) {
+      return program.dismissed
+          ? null
+          : HelpLink(
+              'Настроить личный план',
+              null,
+              _setupPlan,
+              showDivider: false,
+            );
+    }
+    final today = DateTime.now();
+    final completed = program.completed(plan, today);
+    final canStart = program.canStartOn(today) && !completed && !_marking;
+    return TodayPlanCard(
+      step: plan.step,
+      moment: plan.scheduleOn(today)?.moment ?? '',
+      completed: completed,
+      paused: program.calendar.isPaused,
+      onCalendar: _openCalendar,
+      onStart: canStart
+          ? () => _open(
+              PracticePlanAttempt(
+                step: plan.step,
+                shortStep: plan.shortStep,
+                onComplete: () => _updateProgram(
+                  (program) => program.complete(plan.id, today),
+                ),
+              ),
+            )
+          : null,
+      onMark: canStart ? () => _markToday(plan, today) : null,
+      onMove: canStart && program.day(today, today).planned
+          ? () => _openCalendar(date: today)
+          : null,
+    );
+  }
+
+  Widget? _draftLink({required String exitLabel}) {
+    if (_readFailed) {
+      return HelpLink(HomeCopy.readError, EditorCopy.retry, _read);
+    }
+    final draft = _loading ? null : _draft;
+    if (draft == null) return null;
+    return HelpLink(
+      draft.activityId == null ? HomeCopy.resume : 'Продолжить практику',
+      draft.activityId == null ? 'Незавершённая запись' : draft.situation,
+      () => _open(
+        entryPage(
+          widget.store,
+          draft,
+          exitLabel,
+          openActivityPlan: _planActivity,
+        ),
+      ),
+      showDivider: false,
     );
   }
 
@@ -761,35 +567,13 @@ class _QuietFieldHomeState extends State<QuietFieldHome> {
     ),
   ];
 
-  List<Widget> _personal() => [
-    const HelpHeading('Дневник и история'),
-    if (_readFailed) ...[
-      const Text(HomeCopy.readError),
-      Align(
-        alignment: Alignment.centerLeft,
-        child: TextButton(
-          onPressed: _read,
-          child: const Text(EditorCopy.retry),
-        ),
-      ),
-    ] else if (_loading)
-      const Text('Открываем черновик…')
-    else if (_draft != null)
-      HelpLink(
-        _draft!.activityId == null ? HomeCopy.resume : 'Продолжить практику',
-        _draft!.activityId == null ? 'Незавершённая запись' : _draft!.situation,
-        () => _open(
-          entryPage(
-            widget.store,
-            _draft,
-            'В раздел «Моё»',
-            openActivityPlan: _planActivity,
-          ),
-        ),
-      ),
+  List<Widget> _journal() => [
+    const HelpHeading('Дневник'),
+    ?_draftLink(exitLabel: 'В раздел «Дневник»'),
     const SizedBox(height: 16),
     FilledButton(
-      onPressed: () => _open(entryPage(widget.store, null, 'В раздел «Моё»')),
+      onPressed: () =>
+          _open(entryPage(widget.store, null, 'В раздел «Дневник»')),
       child: const Text(HomeCopy.write),
     ),
     const SizedBox(height: 16),
@@ -812,10 +596,29 @@ class _QuietFieldHomeState extends State<QuietFieldHome> {
       null,
       () => _open(careHistory(widget.careStore)),
     ),
+  ];
+
+  List<Widget> _progress() => [
+    const HelpHeading('Прогресс'),
     HelpLink(
-      careGoalTitle,
+      'Опросники',
       null,
-      () => _open(CareSettings(store: widget.careStore)),
+      () => _open(
+        Scaffold(
+          appBar: AppBar(),
+          body: SafeArea(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 600),
+                child: ScreeningList(
+                  store: widget.store,
+                  onOpen: (page) => openHelpPage(context, page),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     ),
     const SizedBox(height: 16),
     const HelpHeading('Личный план'),
@@ -870,21 +673,20 @@ class _HomeNavigation extends StatelessWidget {
     NavigationDestination(
       icon: Icon(Icons.home_outlined),
       selectedIcon: Icon(Icons.home_rounded),
-      label: 'Сейчас',
+      label: 'Сегодня',
     ),
     NavigationDestination(
       icon: Icon(Icons.self_improvement_rounded),
       label: 'Практики',
     ),
     NavigationDestination(
-      icon: Icon(Icons.assignment_outlined),
-      selectedIcon: Icon(Icons.assignment_rounded),
-      label: 'Тесты',
+      icon: Icon(Icons.book_outlined),
+      selectedIcon: Icon(Icons.book_rounded),
+      label: 'Дневник',
     ),
     NavigationDestination(
-      icon: Icon(Icons.person_outline_rounded),
-      selectedIcon: Icon(Icons.person_rounded),
-      label: 'Моё',
+      icon: Icon(Icons.timeline_rounded),
+      label: 'Прогресс',
     ),
   ];
 
@@ -897,6 +699,7 @@ class _HomeNavigation extends StatelessWidget {
     final lowerOnIPhone =
         theme.platform == TargetPlatform.iOS &&
         MediaQuery.orientationOf(context) == Orientation.portrait;
+    final showLabels = MediaQuery.textScalerOf(context).scale(12) <= 16;
     final bottomInset = MediaQuery.paddingOf(context).bottom;
     final bottomGap =
         (bottomInset - (lowerOnIPhone ? 10 : 0)).clamp(10.0, double.infinity) +
@@ -953,6 +756,9 @@ class _HomeNavigation extends StatelessWidget {
                       data: theme.copyWith(
                         splashFactory: NoSplash.splashFactory,
                         navigationBarTheme: NavigationBarThemeData(
+                          labelTextStyle: const WidgetStatePropertyAll(
+                            TextStyle(fontSize: 11, color: FieldColors.text),
+                          ),
                           iconTheme: WidgetStateProperty.resolveWith(
                             (states) => IconThemeData(
                               size: 26,
@@ -964,12 +770,13 @@ class _HomeNavigation extends StatelessWidget {
                         ),
                       ),
                       child: NavigationBar(
-                        height: 52,
+                        height: showLabels ? 58 : 52,
                         elevation: 0,
                         backgroundColor: Colors.transparent,
                         indicatorColor: Colors.transparent,
-                        labelBehavior:
-                            NavigationDestinationLabelBehavior.alwaysHide,
+                        labelBehavior: showLabels
+                            ? NavigationDestinationLabelBehavior.alwaysShow
+                            : NavigationDestinationLabelBehavior.alwaysHide,
                         animationDuration: duration,
                         selectedIndex: selected.index,
                         onDestinationSelected: (index) =>

@@ -13,6 +13,7 @@ import 'package:reflection_app/focus_topics.dart';
 import 'package:reflection_app/main.dart';
 import 'package:reflection_app/practices.dart';
 
+import 'home_navigation_finders.dart';
 import 'memory_draft_store.dart';
 
 void main() {
@@ -140,7 +141,9 @@ void main() {
     );
   });
 
-  testWidgets('На главной видны четыре темы и оба действия', (tester) async {
+  testWidgets('В помощи в моменте видны четыре темы и оба действия', (
+    tester,
+  ) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(360, 640);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -150,6 +153,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    await openMomentHelp(tester);
     expect(find.byType(FocusPoster).hitTestable(), findsNWidgets(4));
     final heading = tester.getRect(find.text(HomeCopy.question));
     final firstCard = tester.getRect(find.byType(FocusPoster).first);
@@ -177,7 +181,9 @@ void main() {
           FieldApp(name: 'Поле зрения', store: MemoryDraftStore()),
         );
         await tester.pumpAndSettle();
+        await openMomentHelp(tester);
         final moreTopics = find.text('Ещё темы');
+        await tester.scrollUntilVisible(moreTopics, 120);
         await tester.ensureVisible(moreTopics);
         await tester.pumpAndSettle();
         await tester.tap(moreTopics);
@@ -232,6 +238,7 @@ void main() {
         final topic = focusTopics.singleWhere(
           (topic) => topic.title == (survey ? 'Раздражение' : 'Прокрастинация'),
         );
+        await openMomentHelp(tester);
         await choose(survey ? 'Пройти опрос' : 'Ещё темы');
         if (survey) {
           expect(find.text('Вопрос 1 из 2'), findsOneWidget);

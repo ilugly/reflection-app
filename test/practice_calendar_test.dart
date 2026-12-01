@@ -185,7 +185,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(permissionRequests, 0);
-      await tapHomeTab(tester, 'Моё');
+      await tapHomeTab(tester, 'Прогресс');
       await tap('Календарь практики');
       await tap('28 дней');
       expect(find.text('Выполнено 0 из 2'), findsOneWidget);

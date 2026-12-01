@@ -15,7 +15,7 @@ const _updated = 'Отправил идею в рабочий чат. До ве�
 Future<void> openNewEditor(WidgetTester tester, DraftStore store) async {
   await tester.pumpWidget(FieldApp(name: 'Поле зрения', store: store));
   await tester.pumpAndSettle();
-  await tapHomeTab(tester, 'Моё');
+  await tapHomeTab(tester, 'Дневник');
   await tester.tap(find.text(HomeCopy.write));
   await tester.pumpAndSettle();
   expect(find.text(EditorCopy.question), findsOneWidget);
@@ -59,7 +59,7 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpWidget(FieldApp(name: 'Поле зрения', store: store));
       await tester.pumpAndSettle();
-      await tapHomeTab(tester, 'Моё');
+      await tapHomeTab(tester, 'Дневник');
       await tester.tap(find.text(HomeCopy.resume));
       await tester.pumpAndSettle();
       expect(

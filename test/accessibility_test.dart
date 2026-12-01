@@ -20,7 +20,7 @@ void main() {
     await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
     await expectLater(tester, meetsGuideline(textContrastGuideline));
 
-    await tapHomeTab(tester, 'Моё');
+    await tapHomeTab(tester, 'Дневник');
     await tester.tap(find.text(HomeCopy.write));
     await tester.pumpAndSettle();
 
@@ -44,7 +44,7 @@ void main() {
     final store = MemoryDraftStore();
     await tester.pumpWidget(FieldApp(name: 'Поле зрения', store: store));
     await tester.pumpAndSettle();
-    await tapHomeTab(tester, 'Моё');
+    await tapHomeTab(tester, 'Дневник');
     await tester.ensureVisible(find.text(HomeCopy.write));
     await tester.pumpAndSettle();
     await tester.tap(find.text(HomeCopy.write));

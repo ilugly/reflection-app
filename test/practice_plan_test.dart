@@ -90,8 +90,8 @@ void main() {
     }
 
     await launch();
-    expect(find.text('Разобрать ситуацию').hitTestable(), findsOneWidget);
-    await tapHomeTab(tester, 'Моё');
+    expect(find.text('Помощь в моменте').hitTestable(), findsOneWidget);
+    await tapHomeTab(tester, 'Прогресс');
     await tap(tester, 'Настроить личный план');
     await tap(tester, 'Пока не знаю');
     await tap(tester, 'Пропустить');
@@ -99,12 +99,13 @@ void main() {
     expect((await store.read()).dismissed, isTrue);
     expect(find.text('Настроить личный план'), findsNothing);
 
-    await tapHomeTab(tester, 'Моё');
+    await tapHomeTab(tester, 'Дневник');
     await tap(tester, 'Продолжить запись');
     expect(find.text('Старая запись дневника.'), findsOneWidget);
-    await tester.tap(find.byTooltip('В раздел «Моё»'));
+    await tester.tap(find.byTooltip('В раздел «Дневник»'));
     await tester.pumpAndSettle();
 
+    await tapHomeTab(tester, 'Прогресс');
     await tap(tester, 'Настроить личный план');
     await tap(tester, 'Мало сил и интереса');
     await tap(tester, 'Чаще выходить на воздух');
@@ -113,11 +114,13 @@ void main() {
     await tap(tester, 'Ежедневно');
     await tester.enterText(find.byType(TextField), 'После обеда');
     await tap(tester, 'Сохранить план');
-    await tapHomeTab(tester, 'Сейчас');
-    expect(find.text('Сегодня').hitTestable(), findsOneWidget);
+    await tapHomeTab(tester, 'Сегодня');
+    expect(findHomeTab('Сегодня').hitTestable(), findsOneWidget);
     expect(find.text('После обеда'), findsOneWidget);
+    expect(find.text('Помощь в моменте').hitTestable(), findsOneWidget);
+    await tester.ensureVisible(find.text('Начать'));
+    await tester.pumpAndSettle();
     expect(find.text('Начать').hitTestable(), findsOneWidget);
-    expect(find.text('Разобрать ситуацию').hitTestable(), findsOneWidget);
     await tap(tester, 'Начать');
     await tap(tester, 'Короткий вариант');
     expect(find.text('Провести минуту у открытого окна.'), findsOneWidget);
@@ -127,14 +130,14 @@ void main() {
 
     await launch();
     expect(find.text('Шаг выполнен'), findsOneWidget);
-    await tapHomeTab(tester, 'Моё');
+    await tapHomeTab(tester, 'Прогресс');
     await tap(tester, 'Изменить тему или цель');
     await tap(tester, 'Тревога и беспокойство');
     await tap(tester, 'Принять отложенное решение');
     expect(find.text('Разобрать одну проблему'), findsOneWidget);
     await tap(tester, 'Выбрать расписание');
     await tap(tester, 'Сохранить план');
-    await tapHomeTab(tester, 'Сейчас');
+    await tapHomeTab(tester, 'Сегодня');
     expect(find.text('Уже сделал'), findsOneWidget);
     final data = await store.read();
     expect(data.active?.topic, PlanTopic.worry);
@@ -154,7 +157,7 @@ void main() {
     await tester.pumpWidget(const FieldApp(name: 'Поле зрения'));
     await tester.pumpAndSettle();
 
-    await tapHomeTab(tester, 'Моё');
+    await tapHomeTab(tester, 'Прогресс');
     await tap(tester, 'Настроить личный план');
     await tap(tester, 'Мало сил и интереса');
     await tap(tester, 'Чаще выходить на воздух');
@@ -163,7 +166,7 @@ void main() {
     await tap(tester, 'По выбранным дням');
     await tap(tester, 'Пн');
     await tap(tester, 'Сохранить план');
-    await tapHomeTab(tester, 'Сейчас');
+    await tapHomeTab(tester, 'Сегодня');
     expect(find.text('Шаг выполнен'), findsOneWidget);
     expect(tester.takeException(), isNull);
     final data = await store.read();
