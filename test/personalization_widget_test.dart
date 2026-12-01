@@ -80,12 +80,19 @@ void main() {
       ),
     ));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), 'Вернуть одно занятие');
+    final search = find.byType(TextField);
+    final practice = find.widgetWithText(ListTile, 'Вернуть одно занятие');
+    await tester.enterText(search, 'Вернуть одно занятие');
     await tester.pumpAndSettle();
+    expect(find.byType(ListTile), findsOneWidget);
+    expect(practice, findsOneWidget);
     await tapVisible(tester, find.byTooltip('В избранное'));
     expect(favorites, {'practice:activation'});
+    await tester.enterText(search, '');
+    await tester.pumpAndSettle();
     await tapVisible(tester, find.text('Избранное'));
-    await tapVisible(tester, find.text('Вернуть одно занятие'));
+    expect(find.byType(ListTile), findsOneWidget);
+    await tapVisible(tester, practice);
     expect(find.text('Начать практику'), findsOneWidget);
   });
 }
