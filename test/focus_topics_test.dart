@@ -1,10 +1,12 @@
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart' show listEquals;
-import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
+import 'package:flutter/rendering.dart'
+    show RenderParagraph, RenderRepaintBoundary;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:reflection_app/copy.dart';
 import 'package:reflection_app/focus_poster.dart';
 import 'package:reflection_app/focus_topics.dart';
 import 'package:reflection_app/main.dart';
@@ -137,6 +139,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(FocusPoster).hitTestable(), findsNWidgets(4));
+    final heading = tester.getRect(find.text(HomeCopy.question));
+    final firstCard = tester.getRect(find.byType(FocusPoster).first);
+    expect(firstCard.top - heading.bottom, 16);
     expect(find.text('Ещё темы').hitTestable(), findsOneWidget);
     expect(find.text('Пройти опрос').hitTestable(), findsOneWidget);
     final title = focusTopics.first.title;
@@ -145,6 +150,46 @@ void main() {
     expect(find.text('Работа с темой'), findsOneWidget);
     expect(find.text(title), findsOneWidget);
   });
+
+  for (final (width, scale) in [(375.0, 1.0), (320.0, 2.0)]) {
+    testWidgets(
+      'Длинные названия тем целиком при ширине $width и масштабе $scale',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = Size(width, 800);
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.view.resetDevicePixelRatio);
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await tester.pumpWidget(
+          FieldApp(name: 'Поле зрения', store: MemoryDraftStore()),
+        );
+        await tester.pumpAndSettle();
+        final moreTopics = find.text('Ещё темы');
+        await tester.ensureVisible(moreTopics);
+        await tester.pumpAndSettle();
+        await tester.tap(moreTopics);
+        await tester.pumpAndSettle();
+
+        for (final title in ['Прокрастинация', 'Нерешительность']) {
+          final label = find.text(title);
+          final card = find.ancestor(
+            of: label,
+            matching: find.byType(FocusPoster),
+          );
+          final paragraph = tester.renderObject<RenderParagraph>(label);
+          final lines = paragraph.getBoxesForSelection(
+            TextSelection(baseOffset: 0, extentOffset: title.length),
+          );
+          expect(lines, hasLength(1), reason: title);
+          final labelRect = tester.getRect(label);
+          final cardRect = tester.getRect(card);
+          expect(labelRect.left, greaterThan(cardRect.left), reason: title);
+          expect(labelRect.right, lessThan(cardRect.right), reason: title);
+        }
+      },
+    );
+  }
 
   for (final survey in [true, false]) {
     testWidgets(

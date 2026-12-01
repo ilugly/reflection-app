@@ -333,17 +333,11 @@ class _QuietFieldHomeState extends State<QuietFieldHome> {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (showToday)
-                    _todayCard(plan, today, completed)
-                  else
-                    Semantics(
-                      header: true,
-                      child: const Text(
-                        HomeCopy.question,
-                        style: FieldType.heading,
-                      ),
-                    ),
-                  const SizedBox(height: 6),
+                  if (showToday) ...[
+                    _todayCard(plan, today, completed),
+                    const SizedBox(height: 6),
+                  ] else
+                    const HelpHeading(HomeCopy.question),
                   if (!showToday && !_showSituations) ...[
                     FocusTopicGrid(
                       topics: focusTopics.take(4),

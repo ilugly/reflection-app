@@ -28,6 +28,15 @@ class _FocusPosterState extends State<FocusPoster> {
   Widget build(BuildContext context) {
     final interactive = widget.onTap != null;
     final motion = !MediaQuery.disableAnimationsOf(context);
+    final title = Text(
+      widget.title,
+      style: TextStyle(
+        color: FieldColors.text,
+        fontSize: interactive ? 17 : 28,
+        fontWeight: FontWeight.w600,
+        height: 1.15,
+      ),
+    );
     final content = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -44,15 +53,13 @@ class _FocusPosterState extends State<FocusPoster> {
             horizontal: 10,
             vertical: interactive ? 8 : 12,
           ),
-          child: Text(
-            widget.title,
-            style: TextStyle(
-              color: FieldColors.text,
-              fontSize: interactive ? 17 : 28,
-              fontWeight: FontWeight.w600,
-              height: 1.15,
-            ),
-          ),
+          child: interactive
+              ? FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerStart,
+                  child: title,
+                )
+              : title,
         ),
       ],
     );
