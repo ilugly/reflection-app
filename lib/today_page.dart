@@ -1,8 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'emotion_pages.dart';
-import 'help_layout.dart';
-import 'home_preferences.dart';
+import 'point_field.dart';
 import 'self_care_pages.dart';
 import 'theme.dart';
 
@@ -17,10 +16,8 @@ class TodayPage extends StatelessWidget {
     required this.onHelp,
     required this.onWrite,
     required this.onSettings,
-    required this.onCatalog,
-    required this.modules,
     required this.writeLabel,
-    this.introduction,
+    this.recommendation,
     this.plan,
     this.followUp,
   });
@@ -30,10 +27,8 @@ class TodayPage extends StatelessWidget {
   final VoidCallback onHelp;
   final VoidCallback onWrite;
   final VoidCallback onSettings;
-  final VoidCallback onCatalog;
-  final List<HomeModule> modules;
-  final Widget? introduction;
   final String writeLabel;
+  final Widget? recommendation;
   final Widget? plan;
   final Widget? followUp;
 
@@ -42,13 +37,15 @@ class TodayPage extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       Padding(
-        padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
+        padding: const EdgeInsets.fromLTRB(24, 8, 16, 0),
         child: Row(
           children: [
+            const Icon(Icons.circle, size: 8, color: FieldColors.accent),
+            const SizedBox(width: 8),
             Expanded(
-              child: Semantics(
-                header: true,
-                child: const Text('Сегодня', style: FieldType.heading),
+              child: Text(
+                'Сегодня',
+                style: Theme.of(context).textTheme.titleMedium,
               ),
             ),
             IconButton(
@@ -60,53 +57,142 @@ class TodayPage extends StatelessWidget {
         ),
       ),
       Expanded(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (final module in modules)
-                ...[
-                  switch (module) {
-                    HomeModule.emotions => _quick(emotionAddLabel, Icons.mood_outlined, onEmotion),
-                    HomeModule.care => _quick(careAddLabel, Icons.favorite_border_rounded, onCare),
-                    HomeModule.help => HelpLink(momentHelpTitle, null, onHelp),
-                    HomeModule.plan => plan ?? const SizedBox.shrink(),
-                    HomeModule.journal => HelpLink(writeLabel, null, onWrite, showDivider: false),
-                    HomeModule.continuation => followUp ?? const SizedBox.shrink(),
-                    HomeModule.catalog => HelpLink('Каталог и избранное', null, onCatalog),
-                  },
-                  const SizedBox(height: 4),
+        child: LayoutBuilder(
+          builder: (context, bounds) {
+            final largeText = MediaQuery.textScalerOf(context).scale(16) > 20;
+            final fieldHeight = largeText
+                ? (bounds.maxHeight * .18).clamp(60.0, 120.0)
+                : (bounds.maxHeight * .31).clamp(100.0, 220.0);
+            final headingSize = largeText
+                ? 26.0
+                : (bounds.maxWidth * .115).clamp(32.0, 46.0);
+            return SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  PointFieldArt(height: fieldHeight),
+                  const SizedBox(height: 8),
+                  Semantics(
+                    header: true,
+                    child: Text(
+                      'С чего начнём?',
+                      style: FieldType.heading.copyWith(fontSize: headingSize),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  if (recommendation case final card?) ...[
+                    card,
+                    const SizedBox(height: 16),
+                  ],
+                  _TodaySurface(
+                    accented: recommendation == null,
+                    child: Column(
+                      children: [
+                        _TodayAction(
+                          emotionAddLabel,
+                          Icons.mood_outlined,
+                          onEmotion,
+                        ),
+                        const _TodayDivider(),
+                        _TodayAction(
+                          momentHelpTitle,
+                          Icons.spa_outlined,
+                          onHelp,
+                        ),
+                        const _TodayDivider(),
+                        if (followUp case final continuation?) ...[
+                          continuation,
+                          const _TodayDivider(),
+                        ],
+                        _TodayAction(writeLabel, Icons.edit_outlined, onWrite),
+                        const _TodayDivider(),
+                        _TodayAction(
+                          careAddLabel,
+                          Icons.favorite_border_rounded,
+                          onCare,
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (plan case final card?) ...[
+                    const SizedBox(height: 16),
+                    card,
+                  ],
                 ],
-              if (modules.every((module) =>
-                  (module == HomeModule.plan && plan == null) ||
-                  (module == HomeModule.continuation && followUp == null)))
-                HelpLink('Настроить главный экран', 'Добавьте нужные инструменты', onSettings),
-              ?introduction,
-            ],
-          ),
+              ),
+            );
+          },
         ),
       ),
     ],
   );
+}
 
-  Widget _quick(String label, IconData icon, VoidCallback onTap) => Material(
-    color: FieldColors.accentSurface,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.all(Radius.circular(16)),
-      side: BorderSide(color: FieldColors.accentLine),
+class TodayRecommendation extends StatelessWidget {
+  const TodayRecommendation({
+    super.key,
+    required this.title,
+    required this.detail,
+    required this.onTap,
+  });
+
+  final String title;
+  final String detail;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => _TodaySurface(
+    accented: true,
+    child: ListTile(
+      onTap: onTap,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      title: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Первый шаг для вас',
+            style: TextStyle(color: FieldColors.accent, fontSize: 13),
+          ),
+          const SizedBox(height: 4),
+          Text(title, style: const TextStyle(fontWeight: FontWeight.w500)),
+        ],
+      ),
+      subtitle: Padding(
+        padding: const EdgeInsets.only(top: 4),
+        child: Text(detail, style: const TextStyle(color: FieldColors.muted)),
+      ),
+      trailing: const Icon(
+        Icons.arrow_forward_rounded,
+        color: FieldColors.accent,
+        size: 20,
+      ),
     ),
-    clipBehavior: Clip.antiAlias,
-    child: _QuickAction(label: label, icon: icon, onTap: onTap),
   );
 }
 
-class _QuickAction extends StatelessWidget {
-  const _QuickAction({
-    required this.label,
-    required this.icon,
-    required this.onTap,
-  });
+class _TodaySurface extends StatelessWidget {
+  const _TodaySurface({required this.child, required this.accented});
+
+  final Widget child;
+  final bool accented;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: accented ? FieldColors.accentSurface : FieldColors.surface,
+    shape: RoundedRectangleBorder(
+      borderRadius: const BorderRadius.all(Radius.circular(16)),
+      side: BorderSide(
+        color: accented ? FieldColors.accentLine : FieldColors.line,
+      ),
+    ),
+    clipBehavior: Clip.antiAlias,
+    child: child,
+  );
+}
+
+class _TodayAction extends StatelessWidget {
+  const _TodayAction(this.label, this.icon, this.onTap);
 
   final String label;
   final IconData icon;
@@ -114,12 +200,27 @@ class _QuickAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListTile(
-    minTileHeight: 60,
+    minTileHeight: 52,
+    minLeadingWidth: 24,
+    horizontalTitleGap: 12,
     contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-    leading: Icon(icon, color: FieldColors.accent),
+    leading: Icon(icon, size: 22, color: FieldColors.muted),
     title: Text(label),
+    trailing: const Icon(
+      Icons.arrow_forward_rounded,
+      color: FieldColors.accent,
+      size: 18,
+    ),
     onTap: onTap,
   );
+}
+
+class _TodayDivider extends StatelessWidget {
+  const _TodayDivider();
+
+  @override
+  Widget build(BuildContext context) =>
+      const Divider(height: 1, indent: 16, endIndent: 16);
 }
 
 class TodayPlanCard extends StatelessWidget {

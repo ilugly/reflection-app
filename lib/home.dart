@@ -16,9 +16,9 @@ import 'focus_scenarios.dart';
 import 'help_layout.dart';
 import 'history.dart';
 import 'home_preferences.dart';
-import 'personalization_page.dart';
 import 'journal_history.dart';
 import 'moment_help_page.dart';
+import 'onboarding_page.dart';
 import 'practice_calendar_page.dart';
 import 'practice_library.dart';
 import 'practice_plan.dart';
@@ -42,10 +42,12 @@ class QuietFieldHome extends StatefulWidget {
     super.key,
     required this.store,
     required this.planStore,
+    this.name = 'Поле зрения',
     this.emotionStore = const SecureEmotionStore(),
     this.careStore = const SecureCareStore(),
   });
 
+  final String name;
   final DraftStore store;
   final PracticePlanStore planStore;
   final EmotionStore emotionStore;
@@ -74,7 +76,9 @@ class _QuietFieldHomeState extends State<QuietFieldHome> {
   bool _planReadFailed = false;
   static const _preferencesStore = HomePreferencesStore();
   HomePreferences _preferences = HomePreferences();
-  bool _preferencesAvailable = false;
+  late final _tools = catalogTools(widget.store, _planActivity);
+  bool _preferencesLoading = true;
+  bool _showOnboarding = false;
   bool _preferencesFailed = false;
   bool _marking = false;
   final _calendarDate = ValueNotifier(planDate(DateTime.now()));
@@ -86,7 +90,7 @@ class _QuietFieldHomeState extends State<QuietFieldHome> {
     super.initState();
     unawaited(_read());
     unawaited(_readProgram());
-    unawaited(_readPreferences());
+    unawaited(_readPreferences(atLaunch: true));
     _lifecycle = AppLifecycleListener(
       onResume: () {
         _watchMidnight();
@@ -407,67 +411,50 @@ class _QuietFieldHomeState extends State<QuietFieldHome> {
     }
   }
 
-  Future<void> _readPreferences() async {
+  Future<void> _readPreferences({bool atLaunch = false}) async {
     try {
       final preferences = await _preferencesStore.read();
       if (mounted) {
         setState(() {
           _preferences = preferences;
-          _preferencesAvailable = true;
+          if (atLaunch) _showOnboarding = !preferences.onboardingCompleted;
           _preferencesFailed = false;
         });
       }
     } on MissingPluginException {
-      // Widget tests and platforms without the native channel use defaults.
+      // The app remains usable on platforms without the native store.
     } catch (_) {
       if (mounted) setState(() => _preferencesFailed = true);
+    } finally {
+      if (mounted && atLaunch) setState(() => _preferencesLoading = false);
     }
   }
 
-  Future<void> _savePreferences(HomePreferences layout) async {
-    await _preferencesStore.saveLayout(layout);
-    if (mounted) {
-      setState(() {
-        _preferences = layout.copyWith(
-          configured: true,
-          favorites: _preferences.favorites,
-        );
-      });
-    }
-  }
-
-  void _personalize() {
-    unawaited(_open(PersonalizationPage(
-      initial: _preferences,
-      onSave: _savePreferences,
-    )));
-  }
-
-  Future<void> _dismissIntroduction() async {
-    try {
-      await _savePreferences(_preferences);
-    } catch (_) {
+  Widget _onboarding({required bool firstLaunch}) => OnboardingPage(
+    name: widget.name,
+    firstLaunch: firstLaunch,
+    canClear: _preferences.recommendedToolId != null,
+    toolForChoice: (choice) =>
+        _tools.firstWhere((tool) => tool.id == toolIdForFocusChoice(choice)),
+    onSave: (toolId) async {
+      await _preferencesStore.completeOnboarding(toolId);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Не удалось сохранить настройки.')),
-        );
+        setState(() {
+          _preferences = _preferences.withOnboarding(toolId);
+          _showOnboarding = false;
+          _preferencesFailed = false;
+        });
       }
-    }
-  }
+    },
+  );
 
   Widget _catalog() => ToolCatalogPage(
-    tools: catalogTools(widget.store, _planActivity),
+    tools: _tools,
     favorites: _preferences.favorites,
     onFavorite: (id, enabled) async {
       await _preferencesStore.setFavorite(id, enabled);
       if (mounted) {
-        setState(() {
-          _preferences = _preferences.copyWith(
-            favorites: enabled
-                ? {..._preferences.favorites, id}
-                : _preferences.favorites.where((item) => item != id),
-          );
-        });
+        setState(() => _preferences = _preferences.withFavorite(id, enabled));
       }
     },
   );
@@ -475,43 +462,56 @@ class _QuietFieldHomeState extends State<QuietFieldHome> {
   Widget _settings() => HelpPage(
     title: settingsTitle,
     children: [
-      HelpLink('Интересы и главный экран', 'Выберите нужные инструменты',
-        () {
-          openHelpPage(context, PersonalizationPage(
-            initial: _preferences,
-            onSave: _savePreferences,
-          ));
-        },
+      HelpLink(
+        'Выбрать фокус',
+        'Подобрать практику для главной',
+        () => openHelpPage(context, _onboarding(firstLaunch: false)),
       ),
       if (_preferencesFailed)
-        HelpLink('Не удалось прочитать настройки', EditorCopy.retry,
-          () => unawaited(_readPreferences())),
-      HelpLink(careGoalTitle, 'Забота о себе',
-        () => openHelpPage(context, CareSettings(store: widget.careStore))),
+        HelpLink(
+          'Не удалось прочитать настройки',
+          EditorCopy.retry,
+          () => unawaited(_readPreferences()),
+        ),
+      HelpLink(
+        careGoalTitle,
+        'Забота о себе',
+        () => openHelpPage(context, CareSettings(store: widget.careStore)),
+      ),
       if (_program?.active != null)
-        HelpLink('Напоминание личного плана', 'Управляется в календаре',
-        () {
+        HelpLink('Напоминание личного плана', 'Управляется в календаре', () {
           if (_program?.active != null) {
             final program = _program!;
-            openHelpPage(context, PracticeCalendarPage(
-              initial: program,
-              onUpdate: _updateProgram,
-              reminders: _reminders,
-              calendarDate: _calendarDate,
-            ));
+            openHelpPage(
+              context,
+              PracticeCalendarPage(
+                initial: program,
+                onUpdate: _updateProgram,
+                reminders: _reminders,
+                calendarDate: _calendarDate,
+              ),
+            );
           } else {
             ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('Сначала создайте личный план в разделе «Прогресс».')),
+              const SnackBar(
+                content: Text(
+                  'Сначала создайте личный план в разделе «Прогресс».',
+                ),
+              ),
             );
           }
         }),
       const SizedBox(height: 16),
       const Text('Конфиденциальность', style: TextStyle(fontSize: 20)),
       const SizedBox(height: 8),
-      const Text('Записи и настройки хранятся на устройстве. Регистрация и интернет не нужны. При удалении приложения или потере устройства записи могут быть утрачены: резервного копирования пока нет.'),
+      const Text(
+        'Записи и настройки хранятся на устройстве. Регистрация и интернет не нужны. При удалении приложения или потере устройства записи могут быть утрачены: резервного копирования пока нет.',
+      ),
       const SizedBox(height: 16),
       const Text('О приложении', style: TextStyle(fontSize: 20)),
-      const Text('Поле зрения — инструменты рефлексии и самопомощи для взрослых. Не заменяет профессиональную помощь.'),
+      const Text(
+        'Поле зрения — инструменты рефлексии и самопомощи для взрослых. Не заменяет профессиональную помощь.',
+      ),
       const SupportLink(),
     ],
   );
@@ -531,49 +531,57 @@ class _QuietFieldHomeState extends State<QuietFieldHome> {
 
   @override
   Widget build(BuildContext context) {
-    return PopScope<void>(
-      canPop: _tab == _HomeTab.today,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && _tab != _HomeTab.today) _select(_HomeTab.today);
-      },
-      child: AnnotatedRegion<SystemUiOverlayStyle>(
-        value: SystemUiOverlayStyle.light.copyWith(
-          statusBarColor: Colors.transparent,
-          systemNavigationBarColor: FieldColors.background,
-        ),
-        child: Scaffold(
-          bottomNavigationBar: _HomeNavigation(
-            selected: _tab,
-            onSelected: _select,
-          ),
-          body: SafeArea(
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 600),
-                child: switch (_tab) {
-                  _HomeTab.today => _today(),
-                  _HomeTab.practices ||
-                  _HomeTab.journal ||
-                  _HomeTab.progress => ListView(
-                    key: PageStorageKey(_tab),
-                    padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
-                    children: switch (_tab) {
-                      _HomeTab.practices => _practices(),
-                      _HomeTab.journal => _journal(),
-                      _ => _progress(),
-                    },
-                  ),
-                },
-              ),
-            ),
-          ),
-        ),
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light.copyWith(
+        statusBarColor: Colors.transparent,
+        systemNavigationBarColor: FieldColors.background,
       ),
+      child: switch ((_preferencesLoading, _showOnboarding)) {
+        (true, _) => const Scaffold(
+          body: Center(child: CircularProgressIndicator()),
+        ),
+        (false, true) => _onboarding(firstLaunch: true),
+        _ => _home(),
+      },
     );
   }
 
+  Widget _home() => PopScope<void>(
+    canPop: _tab == _HomeTab.today,
+    onPopInvokedWithResult: (didPop, _) {
+      if (!didPop && _tab != _HomeTab.today) _select(_HomeTab.today);
+    },
+    child: Scaffold(
+      bottomNavigationBar: _HomeNavigation(selected: _tab, onSelected: _select),
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 600),
+            child: switch (_tab) {
+              _HomeTab.today => _today(),
+              _HomeTab.practices ||
+              _HomeTab.journal ||
+              _HomeTab.progress => ListView(
+                key: PageStorageKey(_tab),
+                padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
+                children: switch (_tab) {
+                  _HomeTab.practices => _practices(),
+                  _HomeTab.journal => _journal(),
+                  _ => _progress(),
+                },
+              ),
+            },
+          ),
+        ),
+      ),
+    ),
+  );
+
   Widget _today() {
     final pending = _readFailed ? null : _pendingResult;
+    final recommendation = _tools
+        .where((tool) => tool.id == _preferences.recommendedToolId)
+        .firstOrNull;
     return TodayPage(
       key: const PageStorageKey(_HomeTab.today),
       onEmotion: () => _open(EmotionEditor(store: widget.emotionStore)),
@@ -583,21 +591,17 @@ class _QuietFieldHomeState extends State<QuietFieldHome> {
       ),
       onWrite: () => _open(entryPage(widget.store, null, EditorCopy.back)),
       onSettings: () => _open(_settings()),
-      onCatalog: () => _open(_catalog()),
-      modules: _preferences.visible,
-      introduction: _preferencesAvailable && !_preferences.configured
-          ? Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                HelpLink('Настроить под себя', 'Выберите интересы и блоки главной', _personalize),
-                TextButton(onPressed: _dismissIntroduction, child: const Text('Не сейчас')),
-              ],
-            )
-          : null,
       writeLabel: HomeCopy.write,
+      recommendation: recommendation == null
+          ? null
+          : TodayRecommendation(
+              title: recommendation.title,
+              detail: recommendation.detail,
+              onTap: () => _open(recommendation.page()),
+            ),
       plan: _todayPlan(),
       followUp: pending == null
-          ? _draftLink(exitLabel: EditorCopy.back)
+          ? _draftLink(exitLabel: EditorCopy.back, inset: 16)
           : HelpLink(
               'Добавить итог',
               pending.situation,
@@ -611,6 +615,8 @@ class _QuietFieldHomeState extends State<QuietFieldHome> {
                 ),
               ),
               accented: true,
+              inset: 16,
+              showDivider: false,
             ),
     );
   }
@@ -663,9 +669,15 @@ class _QuietFieldHomeState extends State<QuietFieldHome> {
     );
   }
 
-  Widget? _draftLink({required String exitLabel}) {
+  Widget? _draftLink({required String exitLabel, double inset = 0}) {
     if (_readFailed) {
-      return HelpLink(HomeCopy.readError, EditorCopy.retry, _read);
+      return HelpLink(
+        HomeCopy.readError,
+        EditorCopy.retry,
+        _read,
+        inset: inset,
+        showDivider: inset == 0,
+      );
     }
     final draft = _loading ? null : _draft;
     if (draft == null) return null;
@@ -681,6 +693,7 @@ class _QuietFieldHomeState extends State<QuietFieldHome> {
         ),
       ),
       showDivider: false,
+      inset: inset,
     );
   }
 
@@ -847,7 +860,6 @@ class _HomeNavigation extends StatelessWidget {
     final lowerOnIPhone =
         theme.platform == TargetPlatform.iOS &&
         MediaQuery.orientationOf(context) == Orientation.portrait;
-    final showLabels = MediaQuery.textScalerOf(context).scale(12) <= 16;
     final bottomInset = MediaQuery.paddingOf(context).bottom;
     final bottomGap =
         (bottomInset - (lowerOnIPhone ? 10 : 0)).clamp(10.0, double.infinity) +
@@ -904,9 +916,6 @@ class _HomeNavigation extends StatelessWidget {
                       data: theme.copyWith(
                         splashFactory: NoSplash.splashFactory,
                         navigationBarTheme: NavigationBarThemeData(
-                          labelTextStyle: const WidgetStatePropertyAll(
-                            TextStyle(fontSize: 11, color: FieldColors.text),
-                          ),
                           iconTheme: WidgetStateProperty.resolveWith(
                             (states) => IconThemeData(
                               size: 26,
@@ -918,13 +927,12 @@ class _HomeNavigation extends StatelessWidget {
                         ),
                       ),
                       child: NavigationBar(
-                        height: showLabels ? 58 : 52,
+                        height: 52,
                         elevation: 0,
                         backgroundColor: Colors.transparent,
                         indicatorColor: Colors.transparent,
-                        labelBehavior: showLabels
-                            ? NavigationDestinationLabelBehavior.alwaysShow
-                            : NavigationDestinationLabelBehavior.alwaysHide,
+                        labelBehavior:
+                            NavigationDestinationLabelBehavior.alwaysHide,
                         animationDuration: duration,
                         selectedIndex: selected.index,
                         onDestinationSelected: (index) =>

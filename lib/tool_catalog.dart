@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'draft_store.dart';
 import 'focus_scenario_pages.dart';
 import 'focus_scenarios.dart';
+import 'focus_topics.dart';
 import 'help_layout.dart';
 import 'practice_library.dart';
 import 'practices.dart';
@@ -42,13 +43,28 @@ class CatalogTool {
   }
 }
 
-List<CatalogTool> catalogTools(DraftStore store, OpenActivityPlan openActivityPlan) => [
+const _pauseReflectionId = 'focus_pause:reflection';
+
+String toolIdForFocusChoice(FocusChoice choice) {
+  final scenario = choice.scenario;
+  if (scenario == null) return 'practice:${choice.practiceId}';
+  if (scenario == ScenarioId.pause && !choice.immediate) {
+    return _pauseReflectionId;
+  }
+  return scenario.activityId;
+}
+
+List<CatalogTool> catalogTools(
+  DraftStore store,
+  OpenActivityPlan openActivityPlan,
+) => [
   for (final practice in practices)
     CatalogTool(
       id: 'practice:${practice.id}',
       title: practice.title,
       detail: practice.description,
-      keywords: '${practice.method} ${practice.concerns.map((item) => item.label).join(' ')}',
+      keywords:
+          '${practice.method} ${practice.concerns.map((item) => item.label).join(' ')}',
       kind: CatalogKind.cbt,
       page: () => PracticeDetail(store: store, practice: practice),
     ),
@@ -56,13 +72,32 @@ List<CatalogTool> catalogTools(DraftStore store, OpenActivityPlan openActivityPl
     CatalogTool(
       id: item.key.activityId,
       title: item.value.title,
-      detail: item.key == ScenarioId.pause ? 'Подобрать фразу для паузы' : item.value.stages.first.title,
-      keywords: '${item.value.source} ${item.value.stages.map((stage) => stage.title).join(' ')}',
+      detail: item.key == ScenarioId.pause
+          ? 'Подобрать фразу для паузы'
+          : item.value.stages.first.title,
+      keywords:
+          '${item.value.source} ${item.value.stages.map((stage) => stage.title).join(' ')}',
       kind: CatalogKind.situation,
       page: () => item.key == ScenarioId.pause
           ? FocusPausePage(store: store)
-          : FocusScenarioPage(store: store, id: item.key, openActivityPlan: openActivityPlan),
+          : FocusScenarioPage(
+              store: store,
+              id: item.key,
+              openActivityPlan: openActivityPlan,
+            ),
     ),
+  CatalogTool(
+    id: _pauseReflectionId,
+    title: 'Разобрать резкую реакцию',
+    detail: 'Вспомнить, что задело, и подобрать ответ на будущее.',
+    keywords: 'раздражение напряжение разговор',
+    kind: CatalogKind.situation,
+    page: () => FocusScenarioPage(
+      store: store,
+      id: ScenarioId.pause,
+      openActivityPlan: openActivityPlan,
+    ),
+  ),
 ];
 
 class ToolCatalogPage extends StatefulWidget {

@@ -63,6 +63,12 @@ void main() {
           await tester.pumpAndSettle();
           expect(action.hitTestable(), findsOneWidget);
         }
+        final bar = tester.widget<NavigationBar>(find.byType(NavigationBar));
+        expect(bar.height, 52);
+        expect(
+          bar.labelBehavior,
+          NavigationDestinationLabelBehavior.alwaysHide,
+        );
         for (final tab in ['Сегодня', 'Практики', 'Дневник', 'Прогресс']) {
           expect(findHomeTab(tab).hitTestable(), findsOneWidget);
         }

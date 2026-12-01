@@ -41,6 +41,7 @@ class FieldApp extends StatelessWidget {
       supportedLocales: const [Locale('ru')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       home: QuietFieldHome(
+        name: name,
         store: store,
         planStore: planStore,
         emotionStore: emotionStore,

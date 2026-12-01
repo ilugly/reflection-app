@@ -1,4 +1,7 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:reflection_app/focus_topics.dart';
 import 'package:reflection_app/home_preferences.dart';
 import 'package:reflection_app/tool_catalog.dart';
 
@@ -8,52 +11,79 @@ import 'memory_draft_store.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('Настройки по умолчанию не навязывают выбор интересов', () {
-    final value = HomePreferences();
-    expect(value.configured, isFalse);
-    expect(value.interests, isEmpty);
-    expect(value.visible, contains(HomeModule.emotions));
-  });
-
-  test('Интересы предлагают разные наборы, ручной порядок сохраняется', () {
-    final initial = HomePreferences();
-    final journal = initial.suggest([HomeInterest.journaling]);
-    final stress = initial.suggest([HomeInterest.stress]);
-    expect(journal.visible, contains(HomeModule.journal));
-    expect(journal.visible, isNot(contains(HomeModule.plan)));
-    expect(stress.visible, contains(HomeModule.plan));
-    final custom = journal.copyWith(order: [HomeModule.emotions, ...journal.order]);
-    final restored = HomePreferences.fromJson(custom.toJson());
-    expect(restored.order.first, HomeModule.emotions);
-    expect(restored.visible, custom.visible);
-    expect(restored.interests, custom.interests);
-    expect(restored.order.length, HomeModule.values.length);
-  });
-
-  test('Настройки и избранное восстанавливаются независимо', () async {
-    final channel = FakeJournalChannel('preferences');
+  test('Старые настройки и избранное сохраняются при смене фокуса', () async {
+    final legacy = {
+      'schemaVersion': 1,
+      'configured': true,
+      'order': [
+        'journal',
+        'emotions',
+        'care',
+        'help',
+        'plan',
+        'continuation',
+        'catalog',
+      ],
+      'hidden': ['catalog', 'care'],
+      'interests': ['journaling'],
+      'favorites': ['practice:activation'],
+    };
+    final channel = FakeJournalChannel('preferences')
+      ..bytes = jsonEncode(legacy);
     const store = HomePreferencesStore();
     final initial = await store.read();
-    expect(initial.configured, isFalse);
-    await store.setFavorite('practice:activation', true);
-    await store.saveLayout(initial.suggest([HomeInterest.goals]));
+    expect(initial.onboardingCompleted, isFalse);
+    expect(initial.recommendedToolId, isNull);
+    expect(initial.favorites, {'practice:activation'});
+
+    await Future.wait([
+      store.completeOnboarding('focus_uncertainty'),
+      store.setFavorite('practice:five_minutes', true),
+    ]);
     final restored = await store.read();
-    expect(restored.configured, isTrue);
-    expect(restored.favorites, {'practice:activation'});
-    expect(restored.interests, {HomeInterest.goals});
+    expect(restored.onboardingCompleted, isTrue);
+    expect(restored.recommendedToolId, 'focus_uncertainty');
+    expect(restored.favorites, {
+      'practice:activation',
+      'practice:five_minutes',
+    });
     expect(channel.writes, 2);
+
     channel.failRead = true;
-    await expectLater(store.saveLayout(initial), throwsA(anything));
+    await expectLater(store.completeOnboarding(null), throwsA(anything));
     expect(channel.writes, 2);
     channel.failRead = false;
-    expect((await store.read()).favorites, restored.favorites);
-    await store.setFavorite('practice:activation', false);
-    expect((await store.read()).favorites, isEmpty);
+    expect((await store.read()).recommendedToolId, 'focus_uncertainty');
+    await store.completeOnboarding(null);
+    final cleared = await store.read();
+    expect(cleared.onboardingCompleted, isTrue);
+    expect(cleared.recommendedToolId, isNull);
+    expect(cleared.favorites, restored.favorites);
+    final saved = jsonDecode(channel.bytes!) as Map<String, dynamic>;
+    for (final entry in legacy.entries.where(
+      (entry) => entry.key != 'favorites',
+    )) {
+      expect(saved[entry.key], entry.value);
+    }
   });
 
-  test('Каталог использует существующие практики и стабильные идентификаторы', () {
+  test('У каждой ветки онбординга есть существующий инструмент', () {
     final tools = catalogTools(MemoryDraftStore(), (_, _) {});
-    expect(tools.map((tool) => tool.id).toSet().length, tools.length);
+    final ids = tools.map((tool) => tool.id).toSet();
+    expect(ids.length, tools.length);
+    for (final topic in focusTopics) {
+      for (final choice in topic.choices) {
+        expect(
+          ids,
+          contains(toolIdForFocusChoice(choice)),
+          reason: choice.label,
+        );
+      }
+    }
+    final irritation = focusTopics.firstWhere(
+      (topic) => topic.illustration == 'irritation',
+    );
+    expect(irritation.choices.map(toolIdForFocusChoice).toSet(), hasLength(3));
     expect(tools.where((tool) => tool.matches('  беспокойство  ')), isNotEmpty);
     expect(tools.where((tool) => tool.matches('неттакогослова')), isEmpty);
     expect(tools.where((tool) => tool.kind == CatalogKind.cbt).length, 6);

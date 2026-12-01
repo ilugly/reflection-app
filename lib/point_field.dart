@@ -4,6 +4,87 @@ import 'package:material_ui/material_ui.dart';
 
 import 'theme.dart';
 
+class PointFieldArt extends StatefulWidget {
+  const PointFieldArt({super.key, required this.height});
+
+  final double height;
+
+  @override
+  State<PointFieldArt> createState() => _PointFieldArtState();
+}
+
+class _PointFieldArtState extends State<PointFieldArt>
+    with SingleTickerProviderStateMixin {
+  late final _motion = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 14),
+  );
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(onStateChange: (_) => _updateMotion());
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _updateMotion();
+  }
+
+  void _updateMotion() {
+    final enabled =
+        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed &&
+        TickerMode.valuesOf(context).enabled &&
+        !MediaQuery.disableAnimationsOf(context);
+    if (enabled && !_motion.isAnimating) _motion.repeat();
+    if (!enabled && _motion.isAnimating) _motion.stop();
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    _motion.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final artwork = SizedBox(
+      width: double.infinity,
+      height: widget.height,
+      child: const RepaintBoundary(
+        child: CustomPaint(painter: PointField(), isComplex: true),
+      ),
+    );
+    return ExcludeSemantics(
+      child: MediaQuery.disableAnimationsOf(context)
+          ? artwork
+          : AnimatedBuilder(
+              animation: _motion,
+              child: artwork,
+              builder: (context, child) {
+                final phase = _motion.value * 2 * math.pi;
+                final breath = 1 - math.cos(phase);
+                final drift = math.sin(phase);
+                // Move the existing drawing without painting the dots again.
+                final transform = Matrix4.diagonal3Values(
+                  1 + .005 * breath,
+                  1 + .018 * breath,
+                  1,
+                )..setTranslationRaw(1.6 * drift, 3 * drift, 0);
+                return Transform(
+                  transform: transform,
+                  alignment: Alignment.center,
+                  child: child,
+                );
+              },
+            ),
+    );
+  }
+}
+
 // A static ribbon of dust. Its position and grain stay fixed across rebuilds.
 class PointField extends CustomPainter {
   const PointField();
