@@ -463,7 +463,6 @@ class _QuietFieldHomeState extends State<QuietFieldHome> {
   Widget _settings() => HelpPage(
     title: settingsTitle,
     children: [
-      const HelpHeading('Настройки'),
       HelpLink('Интересы и главный экран', 'Выберите нужные инструменты',
         () {
           openHelpPage(context, PersonalizationPage(
@@ -477,7 +476,8 @@ class _QuietFieldHomeState extends State<QuietFieldHome> {
           () => unawaited(_readPreferences())),
       HelpLink(careGoalTitle, 'Забота о себе',
         () => openHelpPage(context, CareSettings(store: widget.careStore))),
-      HelpLink('Напоминание личного плана', 'Управляется в календаре',
+      if (_program?.active != null)
+        HelpLink('Напоминание личного плана', 'Управляется в календаре',
         () {
           if (_program?.active != null) {
             final program = _program!;

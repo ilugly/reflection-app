@@ -59,7 +59,7 @@ class _PersonalizationPageState extends State<PersonalizationPage> {
       title: 'Персонализация',
       children: [
         const HelpHeading('Что вам интересно?'),
-        const Text('Выбор необязателен. Все инструменты остаются доступными в приложении.'),
+        const Text('Выберите любые направления, затем нажмите «Подобрать блоки по интересам» или настройте их вручную. Все инструменты остаются доступными.'),
         const SizedBox(height: 8),
         for (final interest in HomeInterest.values)
           CheckboxListTile(
@@ -106,12 +106,12 @@ class _PersonalizationPageState extends State<PersonalizationPage> {
                 children: [
                   TextButton(
                     onPressed: _busy || index == 0 ? null : () => _move(index, -1),
-                    child: const Text('Выше'),
+                    child: Text('Выше: ${module.label}'),
                   ),
                   TextButton(
                     onPressed: _busy || index == _value.order.length - 1
                         ? null : () => _move(index, 1),
-                    child: const Text('Ниже'),
+                    child: Text('Ниже: ${module.label}'),
                   ),
                 ],
               ),

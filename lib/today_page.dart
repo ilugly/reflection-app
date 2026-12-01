@@ -78,7 +78,9 @@ class TodayPage extends StatelessWidget {
                   },
                   const SizedBox(height: 4),
                 ],
-              if (modules.isEmpty)
+              if (modules.every((module) =>
+                  (module == HomeModule.plan && plan == null) ||
+                  (module == HomeModule.continuation && followUp == null)))
                 HelpLink('Настроить главный экран', 'Добавьте нужные инструменты', onSettings),
               ?introduction,
             ],
