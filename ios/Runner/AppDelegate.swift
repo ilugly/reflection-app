@@ -9,6 +9,7 @@ import UserNotifications
     let messenger = engineBridge.applicationRegistrar.messenger()
     registerStorage("draft", file: DraftFile(name: "draft.v1"), messenger: messenger)
     registerStorage("practice_plan", file: DraftFile(name: "program.v1"), messenger: messenger)
+    registerStorage("emotions", file: DraftFile(name: "emotions.v1"), messenger: messenger)
     registerReminders(messenger)
   }
 

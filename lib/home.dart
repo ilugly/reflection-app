@@ -8,6 +8,8 @@ import 'copy.dart';
 import 'draft.dart';
 import 'draft_store.dart';
 import 'entry_page.dart';
+import 'emotion_pages.dart';
+import 'emotion_store.dart';
 import 'focus_pages.dart';
 import 'focus_scenario_pages.dart';
 import 'focus_scenarios.dart';
@@ -33,10 +35,12 @@ class QuietFieldHome extends StatefulWidget {
     super.key,
     required this.store,
     required this.planStore,
+    this.emotionStore = const SecureEmotionStore(),
   });
 
   final DraftStore store;
   final PracticePlanStore planStore;
+  final EmotionStore emotionStore;
 
   @override
   State<QuietFieldHome> createState() => _QuietFieldHomeState();
@@ -387,7 +391,7 @@ class _QuietFieldHomeState extends State<QuietFieldHome> {
     _routeOpen = true;
     try {
       await Navigator.of(context)
-          .push<void>(MaterialPageRoute(builder: (_) => page));
+          .push<Object?>(MaterialPageRoute(builder: (_) => page));
       if (mounted && !_loading) await _read();
     } finally {
       _routeOpen = false;
@@ -600,6 +604,11 @@ class _QuietFieldHomeState extends State<QuietFieldHome> {
                       child: const Text('Нужна помощь'),
                     ),
                   ),
+                  HelpLink(
+                    emotionAddLabel,
+                    null,
+                    () => _open(EmotionEditor(store: widget.emotionStore)),
+                  ),
                 ],
               ),
             ],
@@ -784,6 +793,12 @@ class _QuietFieldHomeState extends State<QuietFieldHome> {
       showDivider: false,
     ),
     const SizedBox(height: 20),
+    HelpLink(
+      emotionHistoryTitle,
+      null,
+      () => _open(emotionHistory(widget.emotionStore)),
+    ),
+    const SizedBox(height: 16),
     const HelpHeading('Личный план'),
     if (_planReadFailed) ...[
       const Text('Не удалось открыть личный план.'),

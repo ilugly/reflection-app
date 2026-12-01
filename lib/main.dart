@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import 'draft_store.dart';
+import 'emotion_store.dart';
 import 'home.dart';
 import 'practice_plan_store.dart';
 import 'theme.dart';
@@ -19,11 +20,13 @@ class FieldApp extends StatelessWidget {
     required this.name,
     this.store = const SecureDraftStore(),
     this.planStore = const SecurePracticePlanStore(),
+    this.emotionStore = const SecureEmotionStore(),
   });
 
   final String name;
   final DraftStore store;
   final PracticePlanStore planStore;
+  final EmotionStore emotionStore;
 
   @override
   Widget build(BuildContext context) {
@@ -34,7 +37,11 @@ class FieldApp extends StatelessWidget {
       locale: const Locale('ru'),
       supportedLocales: const [Locale('ru')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      home: QuietFieldHome(store: store, planStore: planStore),
+      home: QuietFieldHome(
+        store: store,
+        planStore: planStore,
+        emotionStore: emotionStore,
+      ),
     );
   }
 }

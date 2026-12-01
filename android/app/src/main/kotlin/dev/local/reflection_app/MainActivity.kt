@@ -23,6 +23,7 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         registerStorage(flutterEngine, "draft", DraftFile(noBackupFilesDir))
         registerStorage(flutterEngine, "practice_plan", DraftFile(noBackupFilesDir, "program"))
+        registerStorage(flutterEngine, "emotions", DraftFile(noBackupFilesDir, "emotions"))
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "dev.local.reflection_app/practice_reminders")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
