@@ -32,3 +32,8 @@ class FakeJournalChannel {
     }
   }
 }
+
+void fakeDailyJournals() {
+  FakeJournalChannel('emotions');
+  FakeJournalChannel('self_care');
+}

@@ -10,10 +10,12 @@ class PracticeReview extends StatelessWidget {
     required this.practice,
     required this.entry,
     this.onRepeat,
+    this.onEdit,
   });
   final Practice practice;
   final Draft entry;
   final VoidCallback? onRepeat;
+  final VoidCallback? onEdit;
 
   @override
   Widget build(BuildContext context) => HelpPage(
@@ -41,6 +43,8 @@ class PracticeReview extends StatelessWidget {
         onPressed: () => Navigator.pop(context),
         child: const Text('Закрыть'),
       ),
+      if (onEdit != null)
+        TextButton(onPressed: onEdit, child: const Text('Изменить запись')),
       if (onRepeat != null)
         TextButton(
           onPressed: onRepeat,

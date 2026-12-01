@@ -5,10 +5,14 @@ import 'package:reflection_app/draft.dart';
 import 'package:reflection_app/history_copy.dart';
 import 'package:reflection_app/main.dart';
 
+import 'fake_journal_channel.dart';
 import 'home_navigation_finders.dart';
 import 'memory_draft_store.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUp(fakeDailyJournals);
+
   testWidgets(
     'Добровольные шаги можно пропускать, возвращаться и завершить раньше',
     (tester) async {

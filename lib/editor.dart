@@ -35,7 +35,7 @@ class _ThoughtEditorState extends State<ThoughtEditor> {
   final _scroll = ScrollController();
   late int _index = _initialIndex();
   int _initialIndex() {
-    if (widget.practice == null) return 0;
+    if (widget.practice == null || widget.draft?.completed == true) return 0;
     final key = widget.draft?.answer('current_step');
     final index = _steps.indexWhere((step) => step.key == key);
     return index < 0 ? 0 : index;

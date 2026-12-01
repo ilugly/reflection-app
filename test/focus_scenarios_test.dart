@@ -13,10 +13,14 @@ import 'package:reflection_app/practice_plan.dart';
 import 'package:reflection_app/practice_plan_store.dart';
 import 'package:reflection_app/theme.dart';
 
+import 'fake_journal_channel.dart';
 import 'home_navigation_finders.dart';
 import 'memory_draft_store.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUp(fakeDailyJournals);
+
   for (final id in ScenarioId.values) {
     final scenario = focusScenarios[id]!;
     testWidgets('${scenario.title}: можно пройти мысленно на узком экране', (

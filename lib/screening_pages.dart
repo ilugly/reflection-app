@@ -149,9 +149,15 @@ class _QuestionnaireCard extends StatelessWidget {
 }
 
 class ScreeningForm extends StatefulWidget {
-  const ScreeningForm({super.key, required this.store, required this.scale});
+  const ScreeningForm({
+    super.key,
+    required this.store,
+    required this.scale,
+    this.replaceEntry,
+  });
   final DraftStore store;
   final Screener scale;
+  final Draft? replaceEntry;
   @override
   State<ScreeningForm> createState() => _ScreeningFormState();
 }
@@ -178,7 +184,7 @@ class _ScreeningFormState extends State<ScreeningForm> {
       widget.scale == Screener.depression && (_answers.last ?? 0) > 0;
   bool get _isLastQuestion => _step == _answers.length - 1;
 
-  void _next() {
+  Future<void> _next() async {
     if (!_isImpactStep) {
       if (_answers[_step] == null) return;
       if (!_isLastQuestion || _asksAboutImpact) {
@@ -193,10 +199,20 @@ class _ScreeningFormState extends State<ScreeningForm> {
       scale: widget.scale,
       score: widget.scale.score(_answers.cast<int>()),
       needsSupport: _needsSupport,
+      replaceEntry: widget.replaceEntry,
       impact: _isImpactStep && impact != null ? _impactOptions[impact] : null,
     );
-    Navigator.of(context)
-        .pushReplacement<void, void>(MaterialPageRoute(builder: (_) => result));
+    final navigator = Navigator.of(context);
+    if (widget.replaceEntry == null) {
+      navigator.pushReplacement<void, void>(
+        MaterialPageRoute(builder: (_) => result),
+      );
+    } else {
+      final changed = await navigator.push<bool>(
+        MaterialPageRoute(builder: (_) => result),
+      );
+      if (mounted && changed == true) navigator.pop(true);
+    }
   }
 
   @override
@@ -319,6 +335,7 @@ class ScreeningResult extends StatefulWidget {
     required this.scale,
     required this.score,
     this.savedEntry,
+    this.replaceEntry,
     this.needsSupport = false,
     this.impact,
   });
@@ -326,6 +343,7 @@ class ScreeningResult extends StatefulWidget {
   final Screener scale;
   final int score;
   final Draft? savedEntry;
+  final Draft? replaceEntry;
   final bool needsSupport;
   final String? impact;
   @override
@@ -338,10 +356,10 @@ class _ScreeningResultState extends State<ScreeningResult> {
   bool _error = false;
   late final _record =
       widget.savedEntry ??
-      Draft.start(
-        widget.scale.title,
-        activityId: widget.scale.id,
-      ).withAnswer('score', widget.score.toString()).complete();
+      (widget.replaceEntry ??
+              Draft.start(widget.scale.title, activityId: widget.scale.id))
+          .withAnswer('score', widget.score.toString())
+          .complete();
 
   late final _previous = _previousResult();
 
@@ -364,6 +382,20 @@ class _ScreeningResultState extends State<ScreeningResult> {
     return score != null && widget.scale.acceptsScore(score) ? score : null;
   }
 
+  Future<void> _edit() async {
+    final navigator = Navigator.of(context);
+    final changed = await navigator.push<bool>(
+      MaterialPageRoute(
+        builder: (_) => ScreeningForm(
+          store: widget.store,
+          scale: widget.scale,
+          replaceEntry: _record,
+        ),
+      ),
+    );
+    if (mounted && changed == true) navigator.pop();
+  }
+
   Future<void> _save() async {
     if (_saving || _saved) return;
     setState(() {
@@ -372,7 +404,12 @@ class _ScreeningResultState extends State<ScreeningResult> {
     });
     try {
       await widget.store.write(_record);
-      if (mounted) setState(() => _saved = true);
+      if (!mounted) return;
+      if (widget.replaceEntry != null) {
+        Navigator.of(context).pop(true);
+      } else {
+        setState(() => _saved = true);
+      }
     } catch (_) {
       if (mounted) setState(() => _error = true);
     } finally {
@@ -381,7 +418,10 @@ class _ScreeningResultState extends State<ScreeningResult> {
   }
 
   @override
-  Widget build(BuildContext context) => HelpPage(
+  Widget build(BuildContext context) =>
+      PopScope(canPop: !_saving, child: _resultPage(context));
+
+  Widget _resultPage(BuildContext context) => HelpPage(
     title: 'Результат',
     children: [
       if (widget.needsSupport) ...[
@@ -460,11 +500,17 @@ class _ScreeningResultState extends State<ScreeningResult> {
           child: OutlinedButton(
             onPressed: _saving ? null : _save,
             child: Text(
-              _saving ? 'Сохраняем…' : 'Сохранить балл на устройстве',
+              _saving
+                  ? 'Сохраняем…'
+                  : widget.replaceEntry == null
+                  ? 'Сохранить балл на устройстве'
+                  : 'Заменить сохранённый результат',
               textAlign: TextAlign.center,
             ),
           ),
         ),
+      if (_saved && widget.savedEntry != null)
+        HelpLink('Исправить результат', 'Ответить на вопросы заново', _edit),
       if (_error)
         Semantics(
           liveRegion: true,

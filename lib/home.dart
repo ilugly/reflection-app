@@ -15,6 +15,7 @@ import 'focus_scenario_pages.dart';
 import 'focus_scenarios.dart';
 import 'help_layout.dart';
 import 'history.dart';
+import 'journal_history.dart';
 import 'moment_help_page.dart';
 import 'practice_calendar_page.dart';
 import 'practice_library.dart';
@@ -28,6 +29,7 @@ import 'self_care_pages.dart';
 import 'self_care_store.dart';
 import 'theme.dart';
 import 'today_page.dart';
+import 'weekly_journal_count.dart';
 
 enum _HomeTab { today, practices, journal, progress }
 
@@ -58,6 +60,12 @@ class _QuietFieldHomeState extends State<QuietFieldHome> {
   bool _readFailed = false;
   bool _routeOpen = false;
   PracticeProgram? _program;
+  Future<JournalSnapshot>? _progressEntries;
+  late final _history = JournalHistory(
+    drafts: widget.store,
+    emotions: widget.emotionStore,
+    care: widget.careStore,
+  );
   static const _reminders = PracticeReminders();
   bool _planReadFailed = false;
   bool _marking = false;
@@ -75,6 +83,7 @@ class _QuietFieldHomeState extends State<QuietFieldHome> {
         _watchMidnight();
         if (!_routeOpen && !_marking) unawaited(_readProgram());
         if (!_routeOpen && !_loading) unawaited(_read());
+        if (!_routeOpen && _tab == _HomeTab.progress) _readProgress();
       },
     );
   }
@@ -382,13 +391,25 @@ class _QuietFieldHomeState extends State<QuietFieldHome> {
     try {
       await Navigator.of(context)
           .push<Object?>(MaterialPageRoute(builder: (_) => page));
+      if (mounted && _tab == _HomeTab.progress) _readProgress();
       if (mounted && !_loading) await _read();
     } finally {
       _routeOpen = false;
     }
   }
 
-  void _select(_HomeTab tab) => setState(() => _tab = tab);
+  void _readProgress() {
+    final entries = _history.read();
+    setState(() {
+      _progressEntries = entries;
+    });
+  }
+
+  void _select(_HomeTab tab) {
+    if (_tab == tab) return;
+    if (tab == _HomeTab.progress) _readProgress();
+    setState(() => _tab = tab);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -579,9 +600,14 @@ class _QuietFieldHomeState extends State<QuietFieldHome> {
     const SizedBox(height: 16),
     HelpLink(
       HomeCopy.entries,
-      'Записи, практики и сохранённые баллы',
+      'Мысли, эмоции, забота, практики и баллы',
       () => _open(
-        EntryHistory(store: widget.store, openActivityPlan: _planActivity),
+        EntryHistory(
+          store: widget.store,
+          emotionStore: widget.emotionStore,
+          careStore: widget.careStore,
+          openActivityPlan: _planActivity,
+        ),
       ),
       showDivider: false,
     ),
@@ -600,6 +626,8 @@ class _QuietFieldHomeState extends State<QuietFieldHome> {
 
   List<Widget> _progress() => [
     const HelpHeading('Прогресс'),
+    WeeklyJournalCount(snapshot: _progressEntries, onRetry: _readProgress),
+    const SizedBox(height: 8),
     HelpLink(
       'Опросники',
       null,

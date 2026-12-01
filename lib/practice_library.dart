@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'copy.dart';
 import 'draft.dart';
 import 'draft_store.dart';
 import 'editor.dart';
@@ -60,6 +61,20 @@ class PracticeDetail extends StatelessWidget {
       return PracticeReview(
         practice: practice,
         entry: saved,
+        onEdit: () async {
+          final navigator = Navigator.of(context);
+          await navigator.push<void>(
+            MaterialPageRoute(
+              builder: (_) => ThoughtEditor(
+                store: store,
+                draft: saved,
+                practice: practice,
+                exitLabel: HomeCopy.entries,
+              ),
+            ),
+          );
+          if (context.mounted) navigator.pop();
+        },
         onRepeat: () async {
           final navigator = Navigator.of(context);
           await navigator.push(route);

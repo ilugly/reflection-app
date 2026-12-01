@@ -10,6 +10,7 @@ import 'package:reflection_app/draft_store.dart';
 import 'package:reflection_app/main.dart';
 import 'package:reflection_app/moment_help_page.dart';
 
+import 'fake_journal_channel.dart';
 import 'home_navigation_finders.dart';
 import 'memory_draft_store.dart';
 
@@ -30,6 +31,9 @@ Future<void> _tap(WidgetTester tester, String label) async {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUp(fakeDailyJournals);
+
   testWidgets('На узком экране у трёх разборов есть посильный шаг', (
     tester,
   ) async {

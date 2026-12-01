@@ -51,6 +51,10 @@ void main() {
       final sameDay = EmotionRecord(
         stamp: DailyStamp.start(DateTime(2026, 12, 2, 0, 1)),
         emotions: {Emotion.unclear, Emotion.mixed},
+        intensity: 4,
+        context: EmotionContext.custom,
+        customContext: 'Дорога домой',
+        note: 'День был насыщенным.',
       );
       await Future.wait([store.save(before), SecureEmotionStore().save(after)]);
       native.failAfterWrite = true;
@@ -59,6 +63,9 @@ void main() {
       await store.save(sameDay);
 
       final reopened = await SecureEmotionStore().list();
+      expect(reopened.first.intensity, 4);
+      expect(reopened.first.contextLabel, 'Дорога домой');
+      expect(reopened.first.note, 'День был насыщенным.');
       expect(reopened.map((entry) => entry.stamp.id), [
         sameDay.stamp.id,
         after.stamp.id,

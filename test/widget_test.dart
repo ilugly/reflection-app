@@ -9,6 +9,7 @@ import 'package:reflection_app/moment_help_page.dart';
 import 'package:reflection_app/practice_plan_store.dart';
 import 'package:reflection_app/theme.dart';
 
+import 'fake_journal_channel.dart';
 import 'home_navigation_finders.dart';
 import 'memory_draft_store.dart';
 
@@ -27,6 +28,9 @@ Future<void> tap(WidgetTester tester, String label) async {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUp(fakeDailyJournals);
+
   for (final size in [const Size(360, 640), const Size(390, 844)]) {
     testWidgets('Действия главной $size доступны с черновиком и без него', (
       tester,

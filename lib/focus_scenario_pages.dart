@@ -493,6 +493,10 @@ class _FocusScenarioPageState extends State<FocusScenarioPage> {
                 : 'Закрыть',
           ),
         ),
+        HelpLink('Изменить запись', null, () {
+          _move(0);
+          _setPhase(_Phase.exercise);
+        }, showDivider: false),
       ],
     );
   }

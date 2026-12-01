@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:reflection_app/main.dart';
 import 'package:reflection_app/practice_plan.dart';
 
+import 'fake_journal_channel.dart';
 import 'home_navigation_finders.dart';
 import 'memory_draft_store.dart';
 
@@ -25,6 +26,9 @@ PracticePlan makePlan(
 );
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUp(fakeDailyJournals);
+
   final monday = DateTime.utc(2026, 11, 30);
   final tuesday = planDay(monday, 1);
   final wednesday = planDay(monday, 2);

@@ -13,7 +13,11 @@ Future<void> tapHomeTab(WidgetTester tester, String label) async {
 
 Future<void> openQuestionnaires(WidgetTester tester) async {
   await tapHomeTab(tester, 'Прогресс');
-  await tester.tap(find.text('Опросники'));
+  final link = find.text('Опросники');
+  if (link.evaluate().isEmpty) await tester.scrollUntilVisible(link, 120);
+  await tester.ensureVisible(link);
+  await tester.pumpAndSettle();
+  await tester.tap(link);
   await tester.pumpAndSettle();
 }
 

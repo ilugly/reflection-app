@@ -7,10 +7,14 @@ import 'package:reflection_app/main.dart';
 import 'package:reflection_app/practice_plan.dart';
 import 'package:reflection_app/practice_plan_store.dart';
 
+import 'fake_journal_channel.dart';
 import 'home_navigation_finders.dart';
+import 'memory_draft_store.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  setUp(fakeDailyJournals);
+
   const planChannel = MethodChannel('dev.local.reflection_app/practice_plan');
   const reminderChannel = MethodChannel(
     'dev.local.reflection_app/practice_reminders',
@@ -154,7 +158,9 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-    await tester.pumpWidget(const FieldApp(name: 'Поле зрения'));
+    await tester.pumpWidget(
+      FieldApp(name: 'Поле зрения', store: MemoryDraftStore()),
+    );
     await tester.pumpAndSettle();
 
     await tapHomeTab(tester, 'Прогресс');

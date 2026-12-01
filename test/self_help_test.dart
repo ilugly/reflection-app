@@ -9,6 +9,7 @@ import 'package:reflection_app/practices.dart';
 import 'package:reflection_app/screeners.dart';
 import 'package:reflection_app/screening_pages.dart';
 
+import 'fake_journal_channel.dart';
 import 'home_navigation_finders.dart';
 import 'memory_draft_store.dart';
 
@@ -37,6 +38,9 @@ Future<void> startApp(WidgetTester tester, MemoryDraftStore store) async {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUp(fakeDailyJournals);
+
   test('Обе короткие шкалы требуют полных ответов и корректно считают 16 вариантов', () {
     for (final scale in _shortScales) {
       for (var a = 0; a < 4; a++) {
@@ -321,8 +325,14 @@ void main() {
       await tapHomeTab(tester, 'Дневник');
       await tapLabel(tester, HomeCopy.entries);
       final saved = find.textContaining('PHQ-9 · 1/27');
-      expect(saved, findsNWidgets(2));
-      await tester.tap(saved.first);
+      expect(
+        (await store.list()).where(
+          (entry) =>
+              entry.activityId == scale.id && entry.answer('score') == '1',
+        ),
+        hasLength(2),
+      );
+      await tester.tap(saved.hitTestable().first);
       await tester.pumpAndSettle();
       expect(find.text('1 из 27 баллов'), findsOneWidget);
       expect(find.textContaining(supportPrompt), findsNothing);
@@ -401,6 +411,19 @@ void main() {
       expect(find.text(plan), findsOneWidget);
       expect(find.text('Без перемен'), findsOneWidget);
       expect(find.text('Завершённая практика'), findsOneWidget);
+
+      final previous = (await store.list()).single;
+      await tapLabel(tester, 'Изменить запись');
+      await tapLabel(tester, 'Далее');
+      const updatedNote = 'После завтрака послушаю две песни.';
+      await tester.enterText(find.byType(EditableText), updatedNote);
+      await tester.pumpAndSettle();
+      await tapLabel(tester, HomeCopy.entries);
+      final updated = (await store.list()).single;
+      expect(updated.id, previous.id);
+      expect(updated.completed, isTrue);
+      expect(updated.answer(practice.steps[1].key), updatedNote);
+      expect(find.text(practice.title), findsOneWidget);
     },
   );
 
