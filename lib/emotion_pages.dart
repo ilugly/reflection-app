@@ -13,10 +13,11 @@ Widget emotionHistory(EmotionStore store) => DailyHistory<EmotionRecord>(
   title: emotionHistoryTitle,
   addLabel: emotionAddLabel,
   emptyLabel: 'Здесь появятся отметки состояния.',
-  load: store.list,
+  load: () async => [
+    for (final entry in await store.list())
+      (entry: entry, title: entry.title, detail: entry.contextLabel),
+  ],
   editor: (entry) => EmotionEditor(store: store, entry: entry),
-  titleOf: (entry) => entry.title,
-  detailOf: (entry) => entry.contextLabel,
 );
 
 class EmotionEditor extends StatefulWidget {

@@ -5,6 +5,8 @@ import 'daily_record.dart';
 import 'help_layout.dart';
 import 'history_error.dart';
 
+typedef DailyHistoryItem<T> = ({T entry, String title, String? detail});
+
 class DailyHistory<T extends DailyRecord> extends StatefulWidget {
   const DailyHistory({
     super.key,
@@ -13,24 +15,20 @@ class DailyHistory<T extends DailyRecord> extends StatefulWidget {
     required this.emptyLabel,
     required this.load,
     required this.editor,
-    required this.titleOf,
-    this.detailOf,
   });
 
   final String title;
   final String addLabel;
   final String emptyLabel;
-  final Future<List<T>> Function() load;
+  final Future<List<DailyHistoryItem<T>>> Function() load;
   final Widget Function(T?) editor;
-  final String Function(T) titleOf;
-  final String? Function(T)? detailOf;
 
   @override
   State<DailyHistory<T>> createState() => _DailyHistoryState<T>();
 }
 
 class _DailyHistoryState<T extends DailyRecord> extends State<DailyHistory<T>> {
-  late Future<List<T>> _records = widget.load();
+  late Future<List<DailyHistoryItem<T>>> _records = widget.load();
 
   void _reload() {
     final records = widget.load();
@@ -52,9 +50,9 @@ class _DailyHistoryState<T extends DailyRecord> extends State<DailyHistory<T>> {
       final records = snapshot.data ?? [];
       final rows = <Widget>[];
       // Group by recorded civil day even if time zones changed between entries.
-      final byDay = <DateTime, List<T>>{};
+      final byDay = <DateTime, List<DailyHistoryItem<T>>>{};
       for (final entry in records) {
-        (byDay[entry.stamp.day] ??= []).add(entry);
+        (byDay[entry.entry.stamp.day] ??= []).add(entry);
       }
       final days = byDay.keys.toList()..sort((a, b) => b.compareTo(a));
       for (final day in days) {
@@ -69,11 +67,7 @@ class _DailyHistoryState<T extends DailyRecord> extends State<DailyHistory<T>> {
         );
         for (final entry in byDay[day]!) {
           rows.add(
-            HelpLink(
-              widget.titleOf(entry),
-              widget.detailOf?.call(entry),
-              () => _edit(entry),
-            ),
+            HelpLink(entry.title, entry.detail, () => _edit(entry.entry)),
           );
         }
       }

@@ -5,6 +5,7 @@ import 'draft_store.dart';
 import 'emotion_store.dart';
 import 'home.dart';
 import 'practice_plan_store.dart';
+import 'self_care_store.dart';
 import 'theme.dart';
 
 Future<void> main() async {
@@ -21,12 +22,14 @@ class FieldApp extends StatelessWidget {
     this.store = const SecureDraftStore(),
     this.planStore = const SecurePracticePlanStore(),
     this.emotionStore = const SecureEmotionStore(),
+    this.careStore = const SecureCareStore(),
   });
 
   final String name;
   final DraftStore store;
   final PracticePlanStore planStore;
   final EmotionStore emotionStore;
+  final CareStore careStore;
 
   @override
   Widget build(BuildContext context) {
@@ -41,6 +44,7 @@ class FieldApp extends StatelessWidget {
         store: store,
         planStore: planStore,
         emotionStore: emotionStore,
+        careStore: careStore,
       ),
     );
   }

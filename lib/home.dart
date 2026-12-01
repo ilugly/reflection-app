@@ -24,6 +24,8 @@ import 'practice_plan_store.dart';
 import 'practice_reminders.dart';
 import 'practices.dart';
 import 'screening_pages.dart';
+import 'self_care_pages.dart';
+import 'self_care_store.dart';
 import 'situation.dart';
 import 'support.dart';
 import 'theme.dart';
@@ -36,11 +38,13 @@ class QuietFieldHome extends StatefulWidget {
     required this.store,
     required this.planStore,
     this.emotionStore = const SecureEmotionStore(),
+    this.careStore = const SecureCareStore(),
   });
 
   final DraftStore store;
   final PracticePlanStore planStore;
   final EmotionStore emotionStore;
+  final CareStore careStore;
 
   @override
   State<QuietFieldHome> createState() => _QuietFieldHomeState();
@@ -609,6 +613,11 @@ class _QuietFieldHomeState extends State<QuietFieldHome> {
                     null,
                     () => _open(EmotionEditor(store: widget.emotionStore)),
                   ),
+                  HelpLink(
+                    careAddLabel,
+                    null,
+                    () => _open(CareEditor(store: widget.careStore)),
+                  ),
                 ],
               ),
             ],
@@ -797,6 +806,16 @@ class _QuietFieldHomeState extends State<QuietFieldHome> {
       emotionHistoryTitle,
       null,
       () => _open(emotionHistory(widget.emotionStore)),
+    ),
+    HelpLink(
+      careHistoryTitle,
+      null,
+      () => _open(careHistory(widget.careStore)),
+    ),
+    HelpLink(
+      careGoalTitle,
+      null,
+      () => _open(CareSettings(store: widget.careStore)),
     ),
     const SizedBox(height: 16),
     const HelpHeading('Личный план'),
