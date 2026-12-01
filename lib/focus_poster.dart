@@ -1,7 +1,6 @@
-import 'dart:math' as math;
-
 import 'package:material_ui/material_ui.dart';
 
+import 'focus_motion.dart';
 import 'theme.dart';
 
 class FocusPoster extends StatefulWidget {
@@ -89,64 +88,15 @@ class FocusArtwork extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final red = Image.asset('assets/focus/${name}_red.webp', fit: BoxFit.fill);
     return ExcludeSemantics(
       child: AspectRatio(
         aspectRatio: 1.5,
-        child: RepaintBoundary(
-          child: ClipRect(
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                Image.asset('assets/focus/$name.webp', fit: BoxFit.fill),
-                if (MediaQuery.disableAnimationsOf(context))
-                  red
-                else
-                  TweenAnimationBuilder<double>(
-                    tween: Tween(begin: 0.0, end: 1.0),
-                    duration: const Duration(milliseconds: 1700),
-                    child: red,
-                    builder: (context, progress, child) {
-                      // Return to the resting composition after one cycle.
-                      final pulse = (1 - math.cos(progress * 2 * math.pi)) / 2;
-                      return switch (name) {
-                        'rumination' => Transform.rotate(
-                          angle: .11 * pulse,
-                          child: child,
-                        ),
-                        'procrastination' => Transform.rotate(
-                          alignment: const Alignment(.4, -.23),
-                          angle: .16 * pulse,
-                          child: child,
-                        ),
-                        'anxiety' || 'irritation' => FractionalTranslation(
-                          translation: Offset(
-                            .04 * math.sin(progress * 6 * math.pi) * pulse,
-                            0,
-                          ),
-                          child: child,
-                        ),
-                        'exhaustion' => FractionalTranslation(
-                          translation: Offset(.06 * pulse, .02 * pulse),
-                          child: child,
-                        ),
-                        'low_mood' || 'overload' => FractionalTranslation(
-                          translation: Offset(0, .06 * pulse),
-                          child: child,
-                        ),
-                        _ => Transform.scale(
-                          scale: 1 - .09 * pulse,
-                          child: Opacity(
-                            opacity: 1 - .32 * pulse,
-                            child: child,
-                          ),
-                        ),
-                      };
-                    },
-                  ),
-              ],
-            ),
-          ),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Image.asset('assets/focus/$name.webp', fit: BoxFit.fill),
+            FocusAccent(name),
+          ],
         ),
       ),
     );

@@ -1,3 +1,7 @@
+import 'dart:ui' as ui;
+
+import 'package:flutter/foundation.dart' show listEquals;
+import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -41,35 +45,85 @@ void main() {
   testWidgets('Иллюстрация учитывает настройку уменьшения движения', (
     tester,
   ) async {
-    for (final reduced in [false, true]) {
-      await tester.pumpWidget(
-        MaterialApp(
-          key: ValueKey(reduced),
-          home: MediaQuery(
-            data: MediaQueryData(disableAnimations: reduced),
-            child: const FocusPoster('Тревога', 'anxiety'),
-          ),
-        ),
-      );
-      await tester.pump(const Duration(milliseconds: 450));
-      final motion = find.descendant(
-        of: find.byType(FocusPoster),
-        matching: find.byType(FractionalTranslation),
-      );
-      if (reduced) {
-        expect(motion, findsNothing);
-      } else {
-        expect(
-          tester.widget<FractionalTranslation>(motion).translation,
-          isNot(Offset.zero),
-        );
-        await tester.pumpAndSettle();
-        expect(
-          tester.widget<FractionalTranslation>(motion).translation,
-          Offset.zero,
-        );
-      }
-    }
+    final artwork = await _mountArtwork(tester, 'judgement', reduced: true);
+    final before = await _frame(tester, artwork);
+    await tester.pump(const Duration(milliseconds: 1080));
+    final during = await _frame(tester, artwork);
+    expect(listEquals(during.bytes, before.bytes), isTrue);
+    expect(
+      during.redIn(const Rect.fromLTRB(327, 90, 565, 145)),
+      greaterThan(100),
+    );
+  });
+
+  testWidgets('На часах вращаются обе стрелки вокруг неподвижной оси', (
+    tester,
+  ) async {
+    final artwork = await _mountArtwork(tester, 'procrastination');
+    final rest = await _frame(tester, artwork);
+    await tester.pump(const Duration(seconds: 1));
+    final moving = await _frame(tester, artwork);
+    const rim = Rect.fromLTRB(495, 84, 548, 255);
+    const hub = Rect.fromLTRB(623, 227, 633, 237);
+    const minuteHand = Rect.fromLTRB(658, 155, 698, 203);
+    const hourHand = Rect.fromLTRB(545, 158, 600, 222);
+    expect(moving.redIn(rim), rest.redIn(rim));
+    expect(moving.redIn(hub), rest.redIn(hub));
+    expect(rest.redIn(minuteHand), greaterThan(100));
+    expect(moving.redIn(minuteHand), 0);
+    expect(
+      rest.redCenterY(hourHand) - moving.redCenterY(hourHand),
+      greaterThan(10),
+    );
+    expect(
+      moving.redIn(const Rect.fromLTRB(557, 280, 588, 318)),
+      greaterThan(60),
+    );
+  });
+
+  testWidgets('Волна изгибается после прокрутки к иллюстрации', (tester) async {
+    final artwork = await _mountArtwork(tester, 'anxiety', belowFold: true);
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 4));
+    tester
+        .state<ScrollableState>(find.byType(Scrollable))
+        .position
+        .jumpTo(1000);
+    await tester.pump();
+    await tester.pump();
+    final rest = await _frame(tester, artwork);
+    await tester.pump(const Duration(milliseconds: 1200));
+    final moving = await _frame(tester, artwork);
+    const left = Rect.fromLTRB(260, 260, 285, 420);
+    const right = Rect.fromLTRB(595, 10, 625, 115);
+    final leftShift = moving.redCenterY(left) - rest.redCenterY(left);
+    final rightShift = moving.redCenterY(right) - rest.redCenterY(right);
+    expect(leftShift, lessThan(-8));
+    expect(rightShift, greaterThan(8));
+    await tester.pumpAndSettle();
+    expect(
+      listEquals((await _frame(tester, artwork)).bytes, rest.bytes),
+      isTrue,
+    );
+  });
+
+  testWidgets('Веки закрывают зрачок и снова открывают глаз', (tester) async {
+    final artwork = await _mountArtwork(tester, 'judgement');
+    final open = await _frame(tester, artwork);
+    await tester.pump(const Duration(milliseconds: 1080));
+    final closed = await _frame(tester, artwork);
+    const irisTop = Rect.fromLTRB(327, 90, 565, 145);
+    expect(open.redIn(irisTop), greaterThan(200));
+    expect(closed.redIn(irisTop), 0);
+    expect(
+      closed.redIn(const Rect.fromLTRB(170, 184, 730, 211)),
+      greaterThan(200),
+    );
+    await tester.pump(const Duration(milliseconds: 430));
+    expect(
+      listEquals((await _frame(tester, artwork)).bytes, open.bytes),
+      isTrue,
+    );
   });
 
   testWidgets('На главной видны четыре темы и оба действия', (tester) async {
@@ -134,13 +188,7 @@ void main() {
           await choose(topic.title);
         }
         expect(find.text(topic.title), findsOneWidget);
-        expect(
-          find.descendant(
-            of: find.byType(FocusPoster),
-            matching: find.byType(Image),
-          ),
-          findsNWidgets(2),
-        );
+        expect(find.byType(FocusArtwork), findsOneWidget);
         expect(await store.list(), isEmpty);
         final practice = practiceById(topic.practiceId)!;
         await choose(practice.title);
@@ -149,5 +197,84 @@ void main() {
         expect(tester.takeException(), isNull);
       },
     );
+  }
+}
+
+Future<GlobalKey> _mountArtwork(
+  WidgetTester tester,
+  String name, {
+  bool reduced = false,
+  bool belowFold = false,
+}) async {
+  final key = GlobalKey();
+  await tester.pumpWidget(const MaterialApp(home: SizedBox()));
+  await tester.runAsync(() async {
+    final context = tester.element(find.byType(SizedBox).first);
+    for (final suffix in ['', '_red']) {
+      await precacheImage(
+        AssetImage('assets/focus/$name$suffix.webp'),
+        context,
+      );
+    }
+  });
+  final poster = SizedBox(
+    width: 450,
+    child: RepaintBoundary(key: key, child: FocusArtwork(name)),
+  );
+  await tester.pumpWidget(
+    MaterialApp(
+      home: MediaQuery(
+        data: MediaQueryData(disableAnimations: reduced),
+        child: Center(
+          child: belowFold
+              ? SingleChildScrollView(
+                  child: Column(
+                    children: [const SizedBox(height: 1000), poster],
+                  ),
+                )
+              : poster,
+        ),
+      ),
+    ),
+  );
+  await tester.pump();
+  return key;
+}
+
+Future<_Frame> _frame(WidgetTester tester, GlobalKey key) async =>
+    (await tester.runAsync(() async {
+      final boundary =
+          key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+      final image = await boundary.toImage(pixelRatio: 2);
+      try {
+        final data = (await image.toByteData(
+          format: ui.ImageByteFormat.rawRgba,
+        ))!;
+        return _Frame(data.buffer.asUint8List(), image.width);
+      } finally {
+        image.dispose();
+      }
+    }))!;
+
+class _Frame {
+  const _Frame(this.bytes, this.width);
+
+  final Uint8List bytes;
+  final int width;
+
+  Iterable<int> _redRows(Rect rect) sync* {
+    for (var y = rect.top.toInt(); y < rect.bottom; y++) {
+      for (var x = rect.left.toInt(); x < rect.right; x++) {
+        final i = (y * width + x) * 4;
+        if (bytes[i] > 100 && bytes[i] > bytes[i + 1] + 50) yield y;
+      }
+    }
+  }
+
+  int redIn(Rect rect) => _redRows(rect).length;
+
+  double redCenterY(Rect rect) {
+    final rows = _redRows(rect).toList();
+    return rows.reduce((a, b) => a + b) / rows.length;
   }
 }
